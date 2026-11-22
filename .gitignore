@@ -1,0 +1,32 @@
+# Build output
+bin/
+build/
+.d/
+*.o
+*.obj
+*.a
+*.elf
+*.bin
+*.zip
+temp.log
+temp.errors
+
+# Editors and tooling
+.vscode/
+.idea/
+.cache/
+.clangd/
+compile_commands.json
+.DS_Store
+
+# CLI
+cli/target/
+
+# Extension
+extension/node_modules/
+extension/dist/
+extension/out/
+*.vsix
+
+# Docs site
+site/docs/html/
