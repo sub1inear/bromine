@@ -67,6 +67,36 @@ pub enum Command {
     Make(MakeArgs),
     #[command(hide = true, about = "Build a project and write compile_commands.json")]
     BuildCompileCommands(BuildCompileCommandsArgs),
+    #[command(
+        visible_alias = "mu",
+        hide = true,
+        about = "Build a project and upload it"
+    )]
+    MakeUpload(MakeUploadArgs),
+    #[command(
+        visible_alias = "mut",
+        hide = true,
+        about = "Build a project, upload it and open a terminal"
+    )]
+    MakeUploadTerminal(MakeUploadArgs),
+    #[command(visible_alias = "u", about = "Upload a program to a V5")]
+    Upload(UploadArgs),
+    #[command(
+        visible_alias = "ut",
+        hide = true,
+        about = "Upload a program and open a terminal"
+    )]
+    UploadTerminal(UploadArgs),
+    #[command(
+        name = "lsusb",
+        visible_aliases = ["ls-usb", "ls-devices", "lsdev", "list-usb", "list-devices"],
+        about = "List connected VEX devices"
+    )]
+    Lsusb(LsusbArgs),
+    #[command(about = "Open a terminal to a V5")]
+    Terminal(TerminalArgs),
+    #[command(subcommand, about = "Interact with a V5 brain")]
+    V5(V5Command),
     #[command(subcommand, visible_aliases = ["cond", "c", "conduct"], about = "Manage projects and templates")]
     Conductor(Box<ConductorCommand>),
     #[command(subcommand, about = "Manage the pinned build toolchain")]
@@ -488,4 +518,296 @@ pub struct PurgeTemplateArgs {
     pub force: bool,
     #[arg(help = "Template spec (name@version); every cached template when omitted")]
     pub query: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum After {
+    Run,
+    Screen,
+    None,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum Target {
+    V5,
+    Cortex,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum Icon {
+    #[value(name = "pros")]
+    Pros,
+    #[value(name = "pizza")]
+    Pizza,
+    #[value(name = "planet")]
+    Planet,
+    #[value(name = "alien")]
+    Alien,
+    #[value(name = "ufo")]
+    Ufo,
+    #[value(name = "robot")]
+    Robot,
+    #[value(name = "clawbot")]
+    Clawbot,
+    #[value(name = "question")]
+    Question,
+    #[value(name = "X")]
+    X,
+    #[value(name = "power")]
+    Power,
+}
+
+#[derive(Debug, Args)]
+pub struct UploadArgs {
+    #[arg(
+        long,
+        value_enum,
+        help = "Target microcontroller (taken from the project when there is one)"
+    )]
+    pub target: Option<Target>,
+    #[arg(help = "Project directory or program file to upload")]
+    pub path: Option<PathBuf>,
+    #[arg(help = "Serial port (detected when omitted)")]
+    pub port: Option<String>,
+    #[arg(long, help = "Project directory or file")]
+    pub project: Option<PathBuf>,
+    #[arg(long, overrides_with = "no_run_after", hide = true)]
+    pub run_after: bool,
+    #[arg(long, hide = true)]
+    pub no_run_after: bool,
+    #[arg(long, overrides_with = "execute", hide = true)]
+    pub run_screen: bool,
+    #[arg(long, hide = true)]
+    pub execute: bool,
+    #[arg(
+        long,
+        value_enum,
+        help = "Action on the brain after the upload [default: screen]"
+    )]
+    pub after: Option<After>,
+    #[arg(long, default_value_t = 0, hide = true)]
+    pub quirk: i64,
+    #[arg(
+        long,
+        value_parser = clap::value_parser!(u8).range(1..=8),
+        help = "Program slot [default: 1]"
+    )]
+    pub slot: Option<u8>,
+    #[arg(long, value_enum, help = "Program icon on the brain [default: pros]")]
+    pub icon: Option<Icon>,
+    #[arg(long, hide = true)]
+    pub program_version: Option<String>,
+    #[arg(long, hide = true)]
+    pub ini_config: Option<PathBuf>,
+    #[arg(
+        long,
+        overrides_with = "no_compress_bin",
+        help = "Compress the program before uploading (default)"
+    )]
+    pub compress_bin: bool,
+    #[arg(long)]
+    pub no_compress_bin: bool,
+    #[arg(
+        long,
+        help = "Program description on the brain [default: Made with PROS]"
+    )]
+    pub description: Option<String>,
+    #[arg(
+        long = "name",
+        help = "Program name on the brain [default: project name]"
+    )]
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct MakeUploadArgs {
+    #[arg(
+        short = 'm',
+        long = "make",
+        help = "Argument passed to make (repeatable)"
+    )]
+    pub build_args: Vec<String>,
+    #[command(flatten)]
+    pub upload: UploadArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct LsusbArgs {
+    #[arg(long, value_enum)]
+    pub target: Option<Target>,
+}
+
+#[derive(Debug, Args)]
+pub struct TerminalArgs {
+    #[arg(default_value = "default", help = "Serial port, v5, or default")]
+    pub port: String,
+    #[arg(long, default_value = "solo", value_parser = ["share", "solo"], help = "Terminal backend")]
+    pub backend: String,
+    #[arg(long, help = "Print the data without decoding it")]
+    pub raw: bool,
+    #[arg(long, help = "Print the data as hexadecimal values")]
+    pub hex: bool,
+    #[arg(long, num_args = 2, value_names = ["PORT", "PORT"], hide = true)]
+    pub ports: Option<Vec<u16>>,
+    #[arg(
+        long,
+        overrides_with = "no_banner",
+        help = "Ask the program for its banner (default)"
+    )]
+    pub banner: bool,
+    #[arg(long)]
+    pub no_banner: bool,
+    #[arg(long, value_name = "FILE", help = "Also append the output to a file")]
+    pub output: Option<PathBuf>,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum V5Command {
+    #[command(about = "Print system information for the V5")]
+    Status(PortArg),
+    #[command(about = "List files on the flash filesystem")]
+    LsFiles(VendorPortArgs),
+    #[command(hide = true, about = "Write a file on the flash filesystem to stdout")]
+    ReadFile(ReadFileArgs),
+    #[command(hide = true, about = "Write a file to the V5")]
+    WriteFile(WriteFileArgs),
+    #[command(about = "Remove a file from the flash filesystem")]
+    RmFile(RmFileArgs),
+    #[command(about = "Print metadata for a file")]
+    CatMetadata(FileArgs),
+    #[command(about = "Remove a program from the flash filesystem")]
+    RmProgram(RmProgramArgs),
+    #[command(about = "Remove all user programs from the V5")]
+    RmAll(VendorPortArgs),
+    #[command(about = "Run a V5 program")]
+    Run(RunArgs),
+    #[command(about = "Stop a V5 program")]
+    Stop(PortArg),
+    #[command(about = "Take a screen capture of the display")]
+    Capture(CaptureArgs),
+    #[command(
+        visible_aliases = ["sv", "set", "set_variable"],
+        about = "Set a kernel variable on a connected V5"
+    )]
+    SetVariable(SetVariableArgs),
+    #[command(
+        visible_aliases = ["rv", "get", "read_variable"],
+        about = "Read a kernel variable from a connected V5"
+    )]
+    ReadVariable(ReadVariableArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct PortArg {
+    pub port: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct VendorPortArgs {
+    #[arg(long, default_value_t = 1, hide = true)]
+    pub vid: u8,
+    #[arg(long, default_value_t = 0, hide = true)]
+    pub options: u8,
+    pub port: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct ReadFileArgs {
+    pub file_name: String,
+    pub port: Option<String>,
+    #[arg(help = "File to write instead of stdout")]
+    pub outfile: Option<PathBuf>,
+    #[arg(long, default_value_t = 1, hide = true)]
+    pub vid: u8,
+    #[arg(long, default_value = "flash", value_parser = ["ddr", "flash"], hide = true)]
+    pub source: String,
+}
+
+#[derive(Debug, Args)]
+pub struct WriteFileArgs {
+    pub file: PathBuf,
+    pub port: Option<String>,
+    #[arg(long, default_value_t = 0x0380_0000)]
+    pub addr: u32,
+    #[arg(long)]
+    pub remote_file: Option<String>,
+    #[arg(long, overrides_with = "no_run_after")]
+    pub run_after: bool,
+    #[arg(long)]
+    pub no_run_after: bool,
+    #[arg(long, default_value_t = 1, hide = true)]
+    pub vid: u8,
+    #[arg(long, default_value = "flash", value_parser = ["ddr", "flash"])]
+    pub target: String,
+}
+
+#[derive(Debug, Args)]
+pub struct RmFileArgs {
+    pub file_name: String,
+    pub port: Option<String>,
+    #[arg(long, default_value_t = 1, hide = true)]
+    pub vid: u8,
+    #[arg(
+        long,
+        overrides_with = "erase_only",
+        help = "Erase all files matching the base name"
+    )]
+    pub erase_all: bool,
+    #[arg(long, help = "Erase only the named file (default)")]
+    pub erase_only: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct FileArgs {
+    pub file_name: String,
+    pub port: Option<String>,
+    #[arg(long, default_value_t = 1, hide = true)]
+    pub vid: u8,
+}
+
+#[derive(Debug, Args)]
+pub struct RmProgramArgs {
+    pub slot: u8,
+    pub port: Option<String>,
+    #[arg(long, default_value_t = 1, hide = true)]
+    pub vid: u8,
+}
+
+#[derive(Debug, Args)]
+pub struct RunArgs {
+    #[arg(default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=8))]
+    pub slot: u8,
+    pub port: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct CaptureArgs {
+    #[arg(help = "PNG file to write (- for stdout)")]
+    pub file_name: Option<String>,
+    pub port: Option<String>,
+    #[arg(long, help = "Overwrite an existing file")]
+    pub force: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum Variable {
+    #[value(name = "teamnumber")]
+    TeamNumber,
+    #[value(name = "robotname")]
+    RobotName,
+}
+
+#[derive(Debug, Args)]
+pub struct SetVariableArgs {
+    #[arg(value_enum)]
+    pub variable: Variable,
+    pub value: String,
+    pub port: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct ReadVariableArgs {
+    #[arg(value_enum)]
+    pub variable: Variable,
+    pub port: Option<String>,
 }

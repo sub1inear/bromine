@@ -18,7 +18,11 @@ const RESULT_KIND: &str = "make";
 const STDOUT_PATH: &str = "-";
 
 pub fn make(args: MakeArgs, out: &Output) -> Result<()> {
-    run(&args.project.project, Build::new(args.build_args), out)
+    make_project(&args.project.project, args.build_args, out)
+}
+
+pub fn make_project(project: &Path, build_args: Vec<String>, out: &Output) -> Result<()> {
+    run(project, Build::new(build_args), out)
 }
 
 pub fn build_compile_commands(args: BuildCompileCommandsArgs, out: &Output) -> Result<()> {

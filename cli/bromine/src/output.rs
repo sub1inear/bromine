@@ -13,6 +13,7 @@ use serde_json::json;
 
 const PERCENT: u64 = 100;
 const MEBIBYTE: u64 = 1 << 20;
+const KIBIBYTE: u64 = 1 << 10;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
@@ -119,6 +120,28 @@ impl Output {
         }
     }
 
+    pub fn choose(&self, question: &str, choices: &[String]) -> Option<usize> {
+        if !self.interactive || choices.is_empty() {
+            return None;
+        }
+        loop {
+            eprint!("{question} [{}]: ", choices.join(" | "));
+            io::stderr().flush().ok();
+            let mut answer = String::new();
+            match io::stdin().lock().read_line(&mut answer) {
+                Ok(0) | Err(_) => return None,
+                Ok(_) => {}
+            }
+            let answer = answer.trim();
+            if answer.is_empty() {
+                return Some(0);
+            }
+            if let Some(index) = choices.iter().position(|choice| choice == answer) {
+                return Some(index);
+            }
+        }
+    }
+
     pub fn interaction(&self) -> Prompter<'_> {
         Prompter(self)
     }
@@ -157,6 +180,9 @@ impl Progress<'_> {
             emit(&json!({ "type": "progress", "task": self.task, "done": done, "total": total }));
         } else if self.live {
             let amount = match total {
+                Some(total) if total > 0 && total < MEBIBYTE => {
+                    format!("{step}% of {} KiB", total.div_ceil(KIBIBYTE))
+                }
                 Some(total) if total > 0 => format!("{step}% of {} MiB", total.div_ceil(MEBIBYTE)),
                 _ => format!("{} MiB", done / MEBIBYTE),
             };

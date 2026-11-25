@@ -9,7 +9,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use clap::Command;
 
 const LONG_PREFIX: &str = "--";
-const SHORT_RENAMES: [(&str, &str); 2] = [("-ea", "--early-access"), ("-nea", "--no-early-access")];
+const SHORT_RENAMES: [(&str, &str); 3] = [
+    ("-ea", "--early-access"),
+    ("-nea", "--no-early-access"),
+    ("-af", "--after"),
+];
 const BUILTIN_FLAGS: [&str; 2] = ["help", "version"];
 
 pub type TemplateOptions = BTreeMap<String, String>;

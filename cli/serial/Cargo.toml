@@ -1,0 +1,19 @@
+[package]
+name = "bromine-serial"
+description = "VEX V5 serial communication for Bromine OS projects"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+base64 = "0.22.1"
+chrono = { version = "0.4.42", default-features = false, features = ["clock", "std"] }
+flate2 = "1.1.2"
+md-5 = "0.10.6"
+serde = { version = "1.0.229", features = ["derive"] }
+serialport = { version = "4.10.1", default-features = false, features = ["usbportinfo-interface"] }
+tokio = { version = "1.54.1", features = ["rt", "time", "net"] }
+vex-v5-serial = { version = "0.5.2", default-features = false, features = ["serial"] }

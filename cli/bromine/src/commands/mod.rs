@@ -6,19 +6,49 @@
 
 mod conductor;
 mod make;
+mod serial;
+mod terminal;
 mod toolchain;
+mod upload;
+mod v5;
+
+use std::path::PathBuf;
 
 use anyhow::Result;
 
 use crate::args::TemplateOptions;
-use crate::cli::Command;
+use crate::cli::{Command, MakeUploadArgs, PROJECT_DEFAULT};
 use crate::output::Output;
 
 pub fn run(command: Command, options: TemplateOptions, out: &Output) -> Result<()> {
     match command {
         Command::Make(args) => make::make(args, out),
         Command::BuildCompileCommands(args) => make::build_compile_commands(args, out),
+        Command::MakeUpload(args) => make_upload(args, false, out),
+        Command::MakeUploadTerminal(args) => make_upload(args, true, out),
+        Command::Upload(args) => upload::upload(args, out),
+        Command::UploadTerminal(args) => {
+            upload::upload(args, out)?;
+            terminal::after_upload(out)
+        }
+        Command::Lsusb(args) => upload::lsusb(args, out),
+        Command::Terminal(args) => terminal::terminal(args, out),
+        Command::V5(command) => v5::run(command, out),
         Command::Conductor(command) => conductor::run(*command, options, out),
         Command::Toolchain(command) => toolchain::run(command, out),
     }
+}
+
+fn make_upload(mut args: MakeUploadArgs, terminal: bool, out: &Output) -> Result<()> {
+    let project = args
+        .upload
+        .project
+        .get_or_insert_with(|| PathBuf::from(PROJECT_DEFAULT))
+        .clone();
+    make::make_project(&project, args.build_args, out)?;
+    upload::upload(args.upload, out)?;
+    if terminal {
+        terminal::after_upload(out)?;
+    }
+    Ok(())
 }
