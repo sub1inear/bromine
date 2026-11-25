@@ -36,6 +36,7 @@ const GROUPS: readonly Group[] = [
   {
     label: "V5 Brain",
     actions: [
+      { label: "Brain Terminal", command: "bromine.terminal", icon: "terminal" },
       { label: "Capture Screen", command: "bromine.capture", icon: "device-camera" },
       { label: "Set Team Number", command: "bromine.setTeamNumber", icon: "symbol-number" },
       { label: "Set Robot Name", command: "bromine.setRobotName", icon: "tag" },

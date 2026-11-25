@@ -4,7 +4,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import * as vscode from "vscode";
 
 const EXECUTABLE = "bromine";
@@ -37,6 +37,14 @@ export interface RunOutcome {
   readonly code: number | null;
   readonly results: ReadonlyMap<string, unknown>;
   readonly errors: readonly string[];
+}
+
+export interface Session {
+  readonly onRecord: vscode.Event<CliRecord>;
+  readonly exited: Promise<number | null>;
+  write(text: string): void;
+  close(): void;
+  kill(): void;
 }
 
 export class CliError extends Error {
@@ -119,17 +127,70 @@ export class Cli {
   }
 
   async run(args: readonly string[], options: RunOptions = {}): Promise<RunOutcome> {
+    const results = new Map<string, unknown>();
+    const errors: string[] = [];
+    const { child, exited } = this.launch(args, options.cwd, false, (record) => {
+      if (record.type === "result") {
+        results.set(record.kind, record.data);
+      } else if (record.type === "message" && record.level === "error") {
+        errors.push(record.text);
+      }
+      options.onRecord?.(record);
+    });
+    const cancel = options.token?.onCancellationRequested(() => child.kill());
+    try {
+      const code = await exited;
+      return { code, results, errors };
+    } finally {
+      cancel?.dispose();
+    }
+  }
+
+  session(args: readonly string[], cwd?: string): Session {
+    const records = new vscode.EventEmitter<CliRecord>();
+    const { child, exited } = this.launch(args, cwd, true, (record) => {
+      records.fire(record);
+    });
+    const input = child.stdin;
+    input?.on("error", (error) => {
+      this.log.warn(`${this.executable()} stdin: ${String(error)}`);
+    });
+    void exited
+      .catch(() => undefined)
+      .finally(() => {
+        records.dispose();
+      });
+    return {
+      onRecord: records.event,
+      exited,
+      write: (text) => {
+        if (input?.writable) {
+          input.write(text);
+        }
+      },
+      close: () => {
+        input?.end();
+      },
+      kill: () => {
+        child.kill();
+      },
+    };
+  }
+
+  private launch(
+    args: readonly string[],
+    cwd: string | undefined,
+    input: boolean,
+    onRecord: (record: CliRecord) => void,
+  ): { child: ChildProcess; exited: Promise<number | null> } {
     const executable = this.executable();
     const argv = [JSON_FLAG, ...args];
     this.log.info(`${executable} ${argv.join(" ")}`);
-    const results = new Map<string, unknown>();
-    const errors: string[] = [];
     const child = spawn(executable, argv, {
-      cwd: options.cwd,
+      cwd,
       windowsHide: true,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: [input ? "pipe" : "ignore", "pipe", "pipe"],
     });
-    const cancel = options.token?.onCancellationRequested(() => child.kill());
     const stdout = new LineSplitter((line) => {
       const record = parseRecord(line);
       if (!record) {
@@ -138,40 +199,33 @@ export class Cli {
         }
         return;
       }
-      if (record.type === "result") {
-        results.set(record.kind, record.data);
-      } else if (record.type === "message") {
+      if (record.type === "message") {
         this.logMessage(record.level, record.text);
-        if (record.level === "error") {
-          errors.push(record.text);
-        }
       }
-      options.onRecord?.(record);
+      onRecord(record);
     });
     const stderr = new LineSplitter((line) => {
       if (line.trim()) {
         this.log.warn(line);
       }
     });
-    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+    child.stdout?.setEncoding("utf8").on("data", (chunk: string) => {
       stdout.push(chunk);
     });
-    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+    child.stderr?.setEncoding("utf8").on("data", (chunk: string) => {
       stderr.push(chunk);
     });
-    try {
-      const code = await new Promise<number | null>((resolve, reject) => {
-        child.on("error", reject);
-        child.on("close", resolve);
+    const exited = new Promise<number | null>((resolve, reject) => {
+      child.on("error", (error) => {
+        reject(new CliError(`Could not run ${executable}: ${String(error)}`));
       });
-      stdout.flush();
-      stderr.flush();
-      return { code, results, errors };
-    } catch (error) {
-      throw new CliError(`Could not run ${executable}: ${String(error)}`);
-    } finally {
-      cancel?.dispose();
-    }
+      child.on("close", (code) => {
+        stdout.flush();
+        stderr.flush();
+        resolve(code);
+      });
+    });
+    return { child, exited };
   }
 
   async runChecked(args: readonly string[], options: RunOptions = {}): Promise<RunOutcome> {

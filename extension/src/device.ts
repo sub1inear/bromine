@@ -9,7 +9,8 @@ import type { Cli } from "./cli";
 
 const LSUSB = ["lsusb"];
 const LSUSB_KIND = "lsusb";
-const SYSTEM_PORTS = "v5/system";
+
+export type PortKind = "v5/system" | "v5/user";
 
 interface Port {
   readonly device: string;
@@ -31,19 +32,22 @@ function isPortReport(value: unknown): value is PortReport {
   );
 }
 
-async function systemPorts(cli: Cli): Promise<readonly Port[]> {
+async function findPorts(cli: Cli, kind: PortKind): Promise<readonly Port[]> {
   try {
     const outcome = await cli.run(LSUSB);
     const data = outcome.results.get(LSUSB_KIND);
     const reports = Array.isArray(data) ? data.filter(isPortReport) : [];
-    return reports.find((report) => report.device_type === SYSTEM_PORTS)?.devices ?? [];
+    return reports.find((report) => report.device_type === kind)?.devices ?? [];
   } catch {
     return [];
   }
 }
 
-export async function choosePort(cli: Cli): Promise<string[] | undefined> {
-  const ports = await systemPorts(cli);
+export async function choosePort(
+  cli: Cli,
+  kind: PortKind = "v5/system",
+): Promise<string[] | undefined> {
+  const ports = await findPorts(cli, kind);
   if (ports.length <= 1) {
     return [];
   }

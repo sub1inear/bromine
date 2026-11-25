@@ -12,6 +12,7 @@ import { Commands } from "./commands";
 import { IntelliSense } from "./intellisense";
 import { PROJECT_FILE, Projects } from "./project";
 import { createTemplatesView } from "./templates";
+import { BrainTerminal } from "./terminal";
 import { createViews } from "./views";
 
 const OUTPUT_NAME = "Bromine";
@@ -23,12 +24,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const projects = new Projects(context.workspaceState, log);
   const output = new BuildOutput();
   const commands = new Commands(cli, bootstrap, projects, output, log);
+  const terminal = new BrainTerminal(cli, bootstrap, projects);
   const intelliSense = new IntelliSense(projects, (project) => commands.buildProject(project), log);
   context.subscriptions.push(
     log,
     projects,
     output,
     intelliSense,
+    terminal,
+    ...terminal.register(),
     vscode.commands.registerCommand("bromine.showOutput", () => {
       log.show();
     }),

@@ -85,6 +85,12 @@
         "icon": "$(debug-stop)"
       },
       {
+        "command": "bromine.terminal",
+        "title": "Brain Terminal",
+        "category": "Bromine",
+        "icon": "$(terminal)"
+      },
+      {
         "command": "bromine.capture",
         "title": "Capture Brain Screen",
         "category": "Bromine"
