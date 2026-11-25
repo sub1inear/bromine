@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 use std::env;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
@@ -16,12 +16,13 @@ use anyhow::{Context, Result, bail};
 use serde::Serialize;
 
 use crate::compile_commands::{self, Capture, Compilation, Destination, Language};
+use crate::executables::{self, PATH_VARIABLE};
 use crate::locations::Locations;
 use crate::output::Output;
 use crate::scratch::Scratch;
 
-const MAKE: &str = "make";
-const PATH_VARIABLE: &str = "PATH";
+pub const MAKE: &str = "make";
+pub const COMPILER: &str = "arm-none-eabi-gcc";
 const SHELL_VARIABLE: &str = "SHELL";
 const SYSTEM_TOOLCHAIN_VARIABLE: &str = "BROMINE_SYSTEM_TOOLCHAIN";
 const DISABLED: &str = "0";
@@ -177,26 +178,56 @@ fn forward(stream: impl Read, name: &str, out: &Output) {
     }
 }
 
+pub struct Toolchain {
+    pub system: bool,
+    pub make: PathBuf,
+    pub search_path: Option<OsString>,
+}
+
+impl Toolchain {
+    pub fn resolve() -> Result<Self> {
+        if system_toolchain() {
+            return Ok(Self {
+                system: true,
+                make: PathBuf::from(MAKE),
+                search_path: None,
+            });
+        }
+        let toolchains = Locations::new()?.toolchains();
+        if !toolchains.is_complete() {
+            bail!(
+                "the toolchain is not installed; run `bromine toolchain install`, or set                  {SYSTEM_TOOLCHAIN_VARIABLE}=1 to use `{MAKE}` and `{COMPILER}` from PATH"
+            );
+        }
+        Ok(Self {
+            system: false,
+            make: toolchains.make().unwrap_or_else(|| PathBuf::from(MAKE)),
+            search_path: Some(toolchains.search_path(env::var_os(PATH_VARIABLE))?),
+        })
+    }
+
+    pub fn find(&self, name: &str) -> Option<PathBuf> {
+        match &self.search_path {
+            Some(path) => executables::find_in(name, Some(path)),
+            None => executables::find(name),
+        }
+    }
+
+    pub fn command(&self, program: &Path) -> Command {
+        let mut command = Command::new(program);
+        if let Some(path) = &self.search_path {
+            command.env(PATH_VARIABLE, path);
+        }
+        if cfg!(windows) && !self.system {
+            command.env_remove(SHELL_VARIABLE);
+        }
+        command
+    }
+}
+
 fn command() -> Result<Command> {
-    if system_toolchain() {
-        return Ok(Command::new(MAKE));
-    }
-    let toolchains = Locations::new()?.toolchains();
-    if !toolchains.is_complete() {
-        bail!(
-            "the toolchain is not installed; run `bromine toolchain install`, or set \
-             {SYSTEM_TOOLCHAIN_VARIABLE}=1 to use `{MAKE}` and `arm-none-eabi-gcc` from PATH"
-        );
-    }
-    let mut command = Command::new(toolchains.make().unwrap_or_else(|| PathBuf::from(MAKE)));
-    command.env(
-        PATH_VARIABLE,
-        toolchains.search_path(env::var_os(PATH_VARIABLE))?,
-    );
-    if cfg!(windows) {
-        command.env_remove(SHELL_VARIABLE);
-    }
-    Ok(command)
+    let toolchain = Toolchain::resolve()?;
+    Ok(toolchain.command(&toolchain.make))
 }
 
 fn system_toolchain() -> bool {

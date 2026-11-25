@@ -5,8 +5,10 @@
  */
 
 mod conductor;
+mod doctor;
 mod make;
 mod serial;
+mod shim;
 mod terminal;
 mod toolchain;
 mod upload;
@@ -36,6 +38,8 @@ pub fn run(command: Command, options: TemplateOptions, out: &Output) -> Result<(
         Command::V5(command) => v5::run(command, out),
         Command::Conductor(command) => conductor::run(*command, options, out),
         Command::Toolchain(command) => toolchain::run(command, out),
+        Command::Shim(command) => shim::run(command, out),
+        Command::Doctor(args) => doctor::doctor(args, out),
     }
 }
 

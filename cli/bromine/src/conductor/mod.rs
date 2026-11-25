@@ -161,6 +161,10 @@ impl<'a> Conductor<'a> {
         self.save()
     }
 
+    pub fn check_depot(&self, name: &str, url: &str) -> Result<usize> {
+        Ok(self.remote.refresh(name, url)?.len())
+    }
+
     pub fn remove_depot(&mut self, name: &str) -> Result<()> {
         if self.state.depots.remove(name).is_none() {
             bail!("there is no depot named {name}");

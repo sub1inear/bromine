@@ -41,13 +41,8 @@ impl<'a> Remote<'a> {
         let text = if !force_refresh && is_fresh(&cache) {
             read(&cache)?
         } else {
-            self.out.debug(&format!("Updating depot {name} from {url}"));
-            match self.http.text(url) {
-                Ok(text) => {
-                    fs::create_dir_all(&self.cache).ok();
-                    fs::write(&cache, &text).ok();
-                    text
-                }
+            match self.download(name, url) {
+                Ok(text) => text,
                 Err(error) if cache.is_file() => {
                     self.out.warn(&format!(
                         "could not update depot {name} ({error:#}), using the last copy"
@@ -58,6 +53,19 @@ impl<'a> Remote<'a> {
             }
         };
         depot::parse(&text, name).with_context(|| format!("reading depot {name}"))
+    }
+
+    pub fn refresh(&self, name: &str, url: &str) -> Result<Vec<Template>> {
+        let text = self.download(name, url)?;
+        depot::parse(&text, name).with_context(|| format!("reading depot {name}"))
+    }
+
+    fn download(&self, name: &str, url: &str) -> Result<String> {
+        self.out.debug(&format!("Updating depot {name} from {url}"));
+        let text = self.http.text(url)?;
+        fs::create_dir_all(&self.cache).ok();
+        fs::write(self.cache.join(file_name(name)), &text).ok();
+        Ok(text)
     }
 
     pub fn clear(&self) -> Result<()> {

@@ -10,6 +10,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 
 pub const PROJECT_DEFAULT: &str = ".";
 pub const DEFAULT_TEMPLATE_LIMIT: usize = 15;
+pub const PROS_CLI_VERSION: &str = "3.5.6";
 
 #[derive(Debug, Parser)]
 #[command(
@@ -101,6 +102,34 @@ pub enum Command {
     Conductor(Box<ConductorCommand>),
     #[command(subcommand, about = "Manage the pinned build toolchain")]
     Toolchain(ToolchainCommand),
+    #[command(subcommand, about = "Manage the pros command that forwards to bromine")]
+    Shim(ShimCommand),
+    #[command(about = "Check the toolchain, project, devices and depots")]
+    Doctor(DoctorArgs),
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ShimCommand {
+    #[command(about = "Place a pros executable that runs bromine")]
+    Install(ShimArgs),
+    #[command(about = "Remove the pros executable placed by shim install")]
+    Uninstall(ShimArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct ShimArgs {
+    #[arg(
+        long,
+        value_name = "DIRECTORY",
+        help = "Directory for the shim (default: the directory of bromine)"
+    )]
+    pub dir: Option<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+pub struct DoctorArgs {
+    #[command(flatten)]
+    pub project: ProjectArg,
 }
 
 #[derive(Debug, Args)]

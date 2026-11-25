@@ -9,11 +9,13 @@ mod cli;
 mod commands;
 mod compile_commands;
 mod conductor;
+mod executables;
 mod http;
 mod locations;
 mod make;
 mod output;
 mod scratch;
+mod shim;
 
 use std::process::ExitCode;
 
@@ -30,12 +32,16 @@ fn main() -> ExitCode {
     {
         return compile_commands::wrap(raw.collect());
     }
-    let root = Cli::command();
-    let (args, options) = args::split(
-        &root,
-        std::env::args().collect(),
-        &ConductorCommand::ACCEPTS_TEMPLATE_OPTIONS,
-    );
+    let args: Vec<String> = std::env::args().collect();
+    let mut root = Cli::command();
+    if shim::invoked_as_shim() {
+        if let Some(version) = shim::version_text(&args) {
+            println!("{version}");
+            return ExitCode::SUCCESS;
+        }
+        root = root.name(shim::NAME).bin_name(shim::NAME);
+    }
+    let (args, options) = args::split(&root, args, &ConductorCommand::ACCEPTS_TEMPLATE_OPTIONS);
     let cli = match root
         .try_get_matches_from(args)
         .and_then(|matches| Cli::from_arg_matches(&matches))
