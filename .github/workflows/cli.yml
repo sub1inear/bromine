@@ -1,0 +1,167 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+name: cli
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'cli-v*'
+
+permissions:
+  contents: read
+
+env:
+  RUST_VERSION: 1.99.0
+  CARGO_ABOUT_VERSION: 0.9.3
+  CARGO_TERM_COLOR: never
+
+defaults:
+  run:
+    shell: bash
+    working-directory: cli
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: version
+        run: echo "version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)" >> "$GITHUB_OUTPUT"
+
+      - name: Check version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "cli-v${{ steps.version.outputs.version }}"
+
+  notices:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+
+      - name: Install cargo-about
+        run: cargo install cargo-about --locked --features cli --version "$CARGO_ABOUT_VERSION"
+
+      - name: Generate notices
+        run: cargo about generate --locked --fail -o THIRD_PARTY_NOTICES.txt about.hbs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cli-notices
+          path: cli/THIRD_PARTY_NOTICES.txt
+          if-no-files-found: error
+
+  build:
+    needs: [version, notices]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            runner: windows-2025
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-apple-darwin
+            runner: macos-15
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-24.04
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      TARGET: ${{ matrix.target }}
+      PACKAGE: bromine-${{ needs.version.outputs.version }}-${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install musl
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y musl-tools
+          echo "CC_${TARGET//-/_}=musl-gcc" >> "$GITHUB_ENV"
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --target "$TARGET"
+          rustup default "$RUST_VERSION"
+
+      - name: Build
+        run: cargo build --release --locked --target "$TARGET"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cli-notices
+          path: cli/notices
+
+      - name: Package
+        run: |
+          mkdir -p "dist/$PACKAGE"
+          cp ../LICENSE notices/THIRD_PARTY_NOTICES.txt "dist/$PACKAGE/"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp "target/$TARGET/release/bromine.exe" "dist/$PACKAGE/"
+            (cd dist && 7z a -tzip "$PACKAGE.zip" "$PACKAGE")
+          else
+            cp "target/$TARGET/release/bromine" "dist/$PACKAGE/"
+            tar -C dist -czf "dist/$PACKAGE.tar.gz" "$PACKAGE"
+          fi
+
+      - name: Check binary
+        if: matrix.target != 'x86_64-apple-darwin'
+        run: |
+          "dist/$PACKAGE/bromine" --version
+          if [ "$RUNNER_OS" = Linux ]; then
+            file "dist/$PACKAGE/bromine" | grep -E 'static(-pie)? linked'
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cli-${{ matrix.target }}
+          path: |
+            cli/dist/*.zip
+            cli/dist/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cli-*-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum bromine-* > SHA256SUMS
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cli-release
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Create draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" dist/*
