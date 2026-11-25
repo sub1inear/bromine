@@ -700,6 +700,8 @@ pub enum V5Command {
     ReadFile(ReadFileArgs),
     #[command(hide = true, about = "Write a file to the V5")]
     WriteFile(WriteFileArgs),
+    #[command(about = "List the programs in each slot")]
+    LsPrograms(PortArg),
     #[command(about = "Remove a file from the flash filesystem")]
     RmFile(RmFileArgs),
     #[command(about = "Print metadata for a file")]

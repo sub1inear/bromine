@@ -38,12 +38,19 @@ const RGB_BYTES: usize = 3;
 const TEAM_NUMBER_LIMIT: usize = 7;
 const ROBOT_NAME_LIMIT: usize = 16;
 const DDR: &str = "ddr";
+const TEAM_NUMBER_KEY: &str = "teamnumber";
+const ROBOT_NAME_KEY: &str = "robotname";
+const SLOT_PREFIX: &str = "slot_";
+const BIN_SUFFIX: &str = ".bin";
+const INI_SUFFIX: &str = ".ini";
+const PROGRAM_SECTION: &str = "program";
 const BIN: &str = "bin";
 
 pub fn run(command: V5Command, out: &Output) -> Result<()> {
     match command {
         V5Command::Status(args) => status(args, out),
         V5Command::LsFiles(args) => ls_files(args, out),
+        V5Command::LsPrograms(args) => ls_programs(args, out),
         V5Command::ReadFile(args) => read_file(args, out),
         V5Command::WriteFile(args) => write_file(args, out),
         V5Command::RmFile(args) => rm_file(args, out),
@@ -70,6 +77,8 @@ struct Status {
     cpu1_version: String,
     touch_version: String,
     system_id: Option<u32>,
+    team_number: Option<String>,
+    robot_name: Option<String>,
 }
 
 fn status(args: PortArg, out: &Output) -> Result<()> {
@@ -82,6 +91,8 @@ fn status(args: PortArg, out: &Output) -> Result<()> {
         cpu1_version: version(&status.cpu1_version),
         touch_version: version(&status.touch_version),
         system_id: status.details.map(|details| details.ssn),
+        team_number: device.kv_read(TEAM_NUMBER_KEY).ok(),
+        robot_name: device.kv_read(ROBOT_NAME_KEY).ok(),
     };
     out.result("status", &report, || {
         format!(
@@ -145,6 +156,85 @@ fn ls_files(args: VendorPortArgs, out: &Output) -> Result<()> {
             })
             .collect();
         table(&["Name", "Type", "Size", "Address", "CRC"], &rows)
+    });
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct ProgramEntry {
+    slot: u32,
+    name: String,
+    description: String,
+    icon: String,
+    date: String,
+    size: u32,
+    timestamp: Option<i32>,
+}
+
+fn slot_of(file_name: &str) -> Option<u32> {
+    file_name
+        .strip_prefix(SLOT_PREFIX)?
+        .strip_suffix(BIN_SUFFIX)?
+        .parse()
+        .ok()
+}
+
+fn ls_programs(args: PortArg, out: &Output) -> Result<()> {
+    let mut device = open_system(args.port.as_deref(), out)?;
+    let files = device.directory(Vendor::User)?;
+    let mut programs = Vec::new();
+    for file in &files {
+        let Some(slot) = slot_of(&file.name) else {
+            continue;
+        };
+        let ini_name = format!("{SLOT_PREFIX}{slot}{INI_SUFFIX}");
+        let fields = match files.iter().any(|f| f.name == ini_name) {
+            true => {
+                let data = device.read_file(
+                    &ini_name,
+                    Vendor::User,
+                    FileTransferTarget::Qspi,
+                    None,
+                    None,
+                    &mut |_, _| {},
+                )?;
+                bromine_serial::upload::parse_ini(&String::from_utf8_lossy(&data))
+                    .remove(PROGRAM_SECTION)
+                    .unwrap_or_default()
+            }
+            false => Vec::new(),
+        };
+        let field = |key: &str| {
+            fields
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.clone())
+                .unwrap_or_default()
+        };
+        programs.push(ProgramEntry {
+            slot,
+            name: field("name"),
+            description: field("description"),
+            icon: field("icon"),
+            date: field("date"),
+            size: file.size,
+            timestamp: file.timestamp,
+        });
+    }
+    programs.sort_by_key(|program| program.slot);
+    out.result("ls-programs", &programs, || {
+        let rows: Vec<Vec<String>> = programs
+            .iter()
+            .map(|p| {
+                vec![
+                    p.slot.to_string(),
+                    p.name.clone(),
+                    p.description.clone(),
+                    p.size.to_string(),
+                ]
+            })
+            .collect();
+        table(&["Slot", "Name", "Description", "Size"], &rows)
     });
     Ok(())
 }
@@ -364,8 +454,8 @@ fn chunk(png: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
 
 fn variable_name(variable: Variable) -> (&'static str, usize) {
     match variable {
-        Variable::TeamNumber => ("teamnumber", TEAM_NUMBER_LIMIT),
-        Variable::RobotName => ("robotname", ROBOT_NAME_LIMIT),
+        Variable::TeamNumber => (TEAM_NUMBER_KEY, TEAM_NUMBER_LIMIT),
+        Variable::RobotName => (ROBOT_NAME_KEY, ROBOT_NAME_LIMIT),
     }
 }
 

@@ -330,9 +330,27 @@ fn cli_version() -> String {
 }
 
 #[derive(Serialize)]
+struct PortRow {
+    device: String,
+    desc: String,
+    controller: bool,
+}
+
+#[derive(Serialize)]
 struct PortReport {
     device_type: &'static str,
-    devices: Vec<bromine_serial::ports::Port>,
+    devices: Vec<PortRow>,
+}
+
+fn port_rows(kind: PortKind) -> Result<Vec<PortRow>> {
+    Ok(bromine_serial::ports::find_v5_ports(kind)?
+        .into_iter()
+        .map(|port| PortRow {
+            controller: port.is_controller(),
+            device: port.device,
+            desc: port.description,
+        })
+        .collect())
 }
 
 pub fn lsusb(args: LsusbArgs, out: &Output) -> Result<()> {
@@ -344,14 +362,14 @@ pub fn lsusb(args: LsusbArgs, out: &Output) -> Result<()> {
             "VEX EDR V5 System Ports",
             PortReport {
                 device_type: "v5/system",
-                devices: bromine_serial::ports::find_v5_ports(PortKind::System)?,
+                devices: port_rows(PortKind::System)?,
             },
         ),
         (
             "VEX EDR V5 User Ports",
             PortReport {
                 device_type: "v5/user",
-                devices: bromine_serial::ports::find_v5_ports(PortKind::User)?,
+                devices: port_rows(PortKind::User)?,
             },
         ),
     ];
@@ -365,7 +383,7 @@ pub fn lsusb(args: LsusbArgs, out: &Output) -> Result<()> {
                     "{header}:\n{}",
                     devices
                         .iter()
-                        .map(|p| format!("{} - {}", p.device, p.description))
+                        .map(|p| format!("{} - {}", p.device, p.desc))
                         .collect::<Vec<_>>()
                         .join("\n")
                 ),
