@@ -48,6 +48,11 @@
         "command": "bromine.showOutput",
         "title": "Show Output",
         "category": "Bromine"
+      },
+      {
+        "command": "bromine.setup",
+        "title": "Install CLI and Toolchain",
+        "category": "Bromine"
       }
     ]
   },
@@ -58,7 +63,8 @@
     "package": "npm run check-types && npm run lint && node esbuild.mjs --production",
     "check-types": "tsc --noEmit",
     "lint": "eslint src",
-    "format": "prettier --write src esbuild.mjs eslint.config.mjs"
+    "format": "prettier --write src esbuild.mjs eslint.config.mjs pin-cli.mjs",
+    "pin-cli": "node pin-cli.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

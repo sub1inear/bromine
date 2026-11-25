@@ -92,14 +92,20 @@ class LineSplitter {
 }
 
 export class Cli {
+  private managed: string | undefined;
+
   constructor(private readonly log: vscode.LogOutputChannel) {}
 
+  configured(): string {
+    return vscode.workspace.getConfiguration(SECTION).get<string>(PATH_SETTING, "").trim();
+  }
+
+  useManaged(executable: string): void {
+    this.managed = executable;
+  }
+
   executable(): string {
-    const configured = vscode.workspace
-      .getConfiguration(SECTION)
-      .get<string>(PATH_SETTING, "")
-      .trim();
-    return configured || EXECUTABLE;
+    return this.configured() || this.managed || EXECUTABLE;
   }
 
   async version(): Promise<string | undefined> {

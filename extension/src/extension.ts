@@ -5,6 +5,7 @@
  */
 
 import * as vscode from "vscode";
+import { Bootstrap } from "./bootstrap";
 import { Cli } from "./cli";
 import { findProjects, PROJECT_FILE } from "./project";
 
@@ -14,11 +15,13 @@ const HAS_PROJECT = "bromine.hasProject";
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const log = vscode.window.createOutputChannel(OUTPUT_NAME, { log: true });
   const cli = new Cli(log);
+  const bootstrap = new Bootstrap(context.globalStorageUri, cli, log);
   context.subscriptions.push(
     log,
     vscode.commands.registerCommand("bromine.showOutput", () => {
       log.show();
     }),
+    vscode.commands.registerCommand("bromine.setup", () => bootstrap.start()),
   );
 
   const refresh = async (): Promise<void> => {
@@ -38,11 +41,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   );
 
   await refresh();
-  void cli.version().then((version) => {
-    if (version) {
-      log.info(`CLI: ${cli.executable()} ${version}`);
-    }
-  });
+  void bootstrap.start();
 }
 
 export function deactivate(): void {}
