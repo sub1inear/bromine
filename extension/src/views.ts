@@ -72,8 +72,10 @@ class Tree implements vscode.TreeDataProvider<Node> {
 
   getChildren(node?: Node): Node[] {
     if (!node) {
-      const groups = GROUPS.map((group): Node => ({ kind: "group", group }));
-      return this.projects.active ? [{ kind: "project" }, ...groups] : groups;
+      if (!this.projects.active) {
+        return [];
+      }
+      return [{ kind: "project" }, ...GROUPS.map((group): Node => ({ kind: "group", group }))];
     }
     switch (node.kind) {
       case "project":

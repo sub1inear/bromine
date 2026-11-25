@@ -16,6 +16,7 @@ import { BrainTerminal } from "./terminal";
 import { createViews } from "./views";
 
 const OUTPUT_NAME = "Bromine";
+const WALKTHROUGH = "sublinear.bromine#bromine.start";
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const log = vscode.window.createOutputChannel(OUTPUT_NAME, { log: true });
@@ -37,6 +38,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       log.show();
     }),
     vscode.commands.registerCommand("bromine.setup", () => bootstrap.start()),
+    vscode.commands.registerCommand("bromine.welcome", () =>
+      vscode.commands.executeCommand("workbench.action.openWalkthrough", WALKTHROUGH, false),
+    ),
     ...commands.register(),
     ...createViews(projects),
     ...createTemplatesView(cli, bootstrap, projects),

@@ -159,6 +159,77 @@
         "command": "bromine.setup",
         "title": "Install CLI and Toolchain",
         "category": "Bromine"
+      },
+      {
+        "command": "bromine.welcome",
+        "title": "Get Started",
+        "category": "Bromine"
+      }
+    ],
+    "viewsWelcome": [
+      {
+        "view": "bromine.view",
+        "contents": "No PROS project is open. Create one, or open a folder that contains a project.pros file.\n[New Project](command:bromine.newProject)\n[Open Folder](command:vscode.openFolder)\nA brain can be used without a project.\n[Brain Terminal](command:bromine.terminal)\n[Get Started](command:bromine.welcome)",
+        "when": "!bromine.hasProject"
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "bromine.start",
+        "title": "Get Started with Bromine",
+        "description": "Create, build and upload PROS projects for the VEX V5. The Bromine CLI and the Arm toolchain install themselves on first use.",
+        "steps": [
+          {
+            "id": "newProject",
+            "title": "Create a project",
+            "description": "Bromine projects are PROS projects: the same project.pros, templates and API. Existing projects open as they are.\n[New Project](command:bromine.newProject)",
+            "media": {
+              "image": "assets/icon.png",
+              "altText": "Bromine"
+            },
+            "completionEvents": [
+              "onCommand:bromine.newProject",
+              "onContext:bromine.hasProject"
+            ]
+          },
+          {
+            "id": "buildUpload",
+            "title": "Build and upload",
+            "description": "Connect a V5 brain or controller over USB, then build and upload from the status bar, the editor title or the Bromine view.\n[Build & Upload](command:bromine.buildUpload)",
+            "media": {
+              "image": "assets/icon.png",
+              "altText": "Bromine"
+            },
+            "completionEvents": [
+              "onCommand:bromine.buildUpload",
+              "onCommand:bromine.upload"
+            ]
+          },
+          {
+            "id": "terminal",
+            "title": "Open the brain terminal",
+            "description": "See what the program prints and send it input.\n[Brain Terminal](command:bromine.terminal)",
+            "media": {
+              "image": "assets/icon.png",
+              "altText": "Bromine"
+            },
+            "completionEvents": [
+              "onCommand:bromine.terminal"
+            ]
+          },
+          {
+            "id": "templates",
+            "title": "Add templates",
+            "description": "Install and upgrade the kernel and libraries from the Templates view.\n[Show Templates](command:bromine.templates.focus)",
+            "media": {
+              "image": "assets/icon.png",
+              "altText": "Bromine"
+            },
+            "completionEvents": [
+              "onView:bromine.templates"
+            ]
+          }
+        ]
       }
     ],
     "viewsContainers": {
@@ -271,6 +342,10 @@
           "command": "bromine.newProject",
           "when": "view == bromine.view",
           "group": "navigation"
+        },
+        {
+          "command": "bromine.welcome",
+          "when": "view == bromine.view"
         },
         {
           "command": "bromine.refreshTemplates",
