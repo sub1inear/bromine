@@ -31,3 +31,4 @@ extension/out/
 # Docs site
 site/docs/html/
 kernel/template/
+kernel/liblvgl/template/
