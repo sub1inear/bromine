@@ -1,0 +1,68 @@
+{
+  "name": "bromine",
+  "displayName": "Bromine",
+  "description": "Build, upload and manage PROS projects for the VEX V5 with Bromine OS",
+  "version": "0.0.1",
+  "publisher": "sublinear",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sub1inear/bromine-os.git",
+    "directory": "extension"
+  },
+  "license": "MPL-2.0",
+  "engines": {
+    "vscode": "^1.82.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "vex",
+    "v5",
+    "pros",
+    "robotics"
+  ],
+  "activationEvents": [
+    "workspaceContains:**/project.pros"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "Bromine",
+      "properties": {
+        "bromine.cli.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "Path to a `bromine` executable to use instead of the one the extension manages."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "bromine.showOutput",
+        "title": "Show Output",
+        "category": "Bromine"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "compile": "npm run check-types && npm run lint && node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "package": "npm run check-types && npm run lint && node esbuild.mjs --production",
+    "check-types": "tsc --noEmit",
+    "lint": "eslint src",
+    "format": "prettier --write src esbuild.mjs eslint.config.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "18.x",
+    "@types/vscode": "~1.82.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.15.0",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}
