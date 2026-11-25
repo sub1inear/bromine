@@ -7,11 +7,13 @@
 mod args;
 mod cli;
 mod commands;
+mod compile_commands;
 mod conductor;
 mod http;
 mod locations;
 mod make;
 mod output;
+mod scratch;
 
 use std::process::ExitCode;
 
@@ -21,6 +23,13 @@ use cli::{Cli, ConductorCommand, GlobalArgs, LogLevel};
 use output::{Level, Output};
 
 fn main() -> ExitCode {
+    let mut raw = std::env::args_os().skip(1);
+    if raw
+        .next()
+        .is_some_and(|first| first == compile_commands::WRAPPER_COMMAND)
+    {
+        return compile_commands::wrap(raw.collect());
+    }
     let root = Cli::command();
     let (args, options) = args::split(
         &root,

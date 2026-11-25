@@ -168,7 +168,7 @@ fn uninstall(args: UninstallArgs, options: TemplateOptions, out: &Output) -> Res
         project.remove(&name, args.remove_user, args.remove_empty_dirs.value())?;
     }
     if !args.no_make_clean {
-        make::run(project.directory(), &[CLEAN])?;
+        make::run(project.directory(), &[CLEAN], out)?;
     }
     Ok(())
 }
@@ -199,7 +199,7 @@ fn new_project(conductor: &mut Conductor, args: NewProjectArgs, out: &Output) ->
     print_report(&project.report(), BTreeMap::new(), out);
     if (!args.no_compile_after || args.build_cache) && default_libraries {
         out.info("Building the project");
-        make::run(project.directory(), &[])?;
+        make::run(project.directory(), &[], out)?;
     }
     Ok(())
 }

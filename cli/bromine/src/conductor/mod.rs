@@ -418,14 +418,23 @@ impl<'a> Conductor<'a> {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
+        let existed = Project::find(&path).is_some_and(|file| file.parent() == Some(&path));
         let mut project = Project::create(&path, &name, &request.target)?;
 
         let version = match request.version.trim() {
             "" | LATEST => ANY_VERSION,
             version => version,
         };
-        let kernel = Query::named(KERNEL).with_version(version.parse::<Spec>()?);
-        self.apply(&mut project, kernel, request.request)?;
+        let applied = version.parse::<Spec>().and_then(|spec| {
+            let kernel = Query::named(KERNEL).with_version(spec);
+            self.apply(&mut project, kernel, request.request)
+        });
+        if let Err(error) = applied {
+            if !existed {
+                fs::remove_file(project.file()).ok();
+            }
+            return Err(error);
+        }
 
         if request.default_libraries {
             let major = project.kernel_version().map(|v| v.major);

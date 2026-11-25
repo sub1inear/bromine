@@ -63,10 +63,54 @@ pub enum LogLevel {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    #[command(visible_aliases = ["build", "m"], about = "Build a project")]
+    Make(MakeArgs),
+    #[command(hide = true, about = "Build a project and write compile_commands.json")]
+    BuildCompileCommands(BuildCompileCommandsArgs),
     #[command(subcommand, visible_aliases = ["cond", "c", "conduct"], about = "Manage projects and templates")]
     Conductor(Box<ConductorCommand>),
     #[command(subcommand, about = "Manage the pinned build toolchain")]
     Toolchain(ToolchainCommand),
+}
+
+#[derive(Debug, Args)]
+pub struct MakeArgs {
+    #[command(flatten)]
+    pub project: ProjectArg,
+    #[arg(
+        trailing_var_arg = true,
+        allow_hyphen_values = true,
+        help = "Targets and variables passed to make"
+    )]
+    pub build_args: Vec<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct BuildCompileCommandsArgs {
+    #[arg(
+        long,
+        overrides_with = "show_output",
+        help = "Do not print the build output"
+    )]
+    pub suppress_output: bool,
+    #[arg(long, help = "Print the build output (default)")]
+    pub show_output: bool,
+    #[arg(
+        long,
+        value_name = "FILE",
+        help = "File to write instead of the project's compile_commands.json (- for stdout)"
+    )]
+    pub compile_commands: Option<PathBuf>,
+    #[arg(long, help = "Build into a temporary directory instead of bin")]
+    pub sandbox: bool,
+    #[command(flatten)]
+    pub project: ProjectArg,
+    #[arg(
+        trailing_var_arg = true,
+        allow_hyphen_values = true,
+        help = "Targets and variables passed to make"
+    )]
+    pub build_args: Vec<String>,
 }
 
 #[derive(Debug, Subcommand)]

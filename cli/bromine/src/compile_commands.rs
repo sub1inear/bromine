@@ -1,0 +1,390 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ */
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::env;
+use std::ffi::OsString;
+use std::fs::{self, OpenOptions};
+use std::io::{self, ErrorKind, Write};
+use std::path::{Path, PathBuf};
+use std::process::{self, Command, ExitCode};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use anyhow::{Context, Result, bail};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use serde_json::ser::PrettyFormatter;
+
+use crate::scratch::Scratch;
+
+pub const WRAPPER_COMMAND: &str = "__compile";
+pub const FILE_NAME: &str = "compile_commands.json";
+const CAPTURE_VARIABLE: &str = "BROMINE_COMPILE_CAPTURE";
+const CAPTURE_PREFIX: &str = "bromine-compile-";
+const MAX_ATTEMPTS: u32 = 64;
+const INDENT: &[u8] = b"    ";
+const FILE_KEY: &str = "file";
+const COMPILE_FLAG: &str = "-c";
+const ISYSTEM_FLAG: &str = "-isystem";
+const TARGET_FLAGS: [&str; 2] = ["-target", "armv7ar-none-none-eabi"];
+const WINDOWS_FLAGS: [&str; 3] = [
+    "-fno-ms-extensions",
+    "-fno-ms-compatibility",
+    "-fno-delayed-template-parsing",
+];
+const SEARCH_START: &str = "#include <...> search starts here:";
+const SEARCH_END: &str = "End of search list.";
+const NOT_COMPILING: [&str; 6] = ["-E", "-S", "-cc1", "-M", "-MM", "-###"];
+const IGNORED_FLAGS: [(&str, usize); 19] = [
+    ("-c", 0),
+    ("-MD", 0),
+    ("-MMD", 0),
+    ("-MG", 0),
+    ("-MP", 0),
+    ("-MF", 1),
+    ("-MT", 1),
+    ("-MQ", 1),
+    ("-static", 0),
+    ("-shared", 0),
+    ("-s", 0),
+    ("-rdynamic", 0),
+    ("-l", 1),
+    ("-L", 1),
+    ("-u", 1),
+    ("-z", 1),
+    ("-T", 1),
+    ("-Xlinker", 1),
+    ("-o", 1),
+];
+const LINKER_PREFIXES: [&str; 3] = ["-l", "-L", "-Wl,"];
+const PAIRED_FLAGS: [&str; 2] = ["-D", "-I"];
+const SOURCE_EXTENSIONS: [&str; 16] = [
+    "c", "i", "ii", "m", "mi", "mm", "mii", "C", "cc", "CC", "cp", "cpp", "cxx", "c++", "C++",
+    "txx",
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Language {
+    #[serde(rename = "c")]
+    C,
+    #[serde(rename = "c++")]
+    Cxx,
+}
+
+impl Language {
+    pub const ALL: [Self; 2] = [Self::C, Self::Cxx];
+
+    fn variable(self) -> &'static str {
+        match self {
+            Self::C => "CC",
+            Self::Cxx => "CXX",
+        }
+    }
+
+    fn compiler(self) -> &'static str {
+        match self {
+            Self::C => "$(ARCHTUPLE)gcc",
+            Self::Cxx => "$(ARCHTUPLE)g++",
+        }
+    }
+
+    fn clang(self) -> &'static str {
+        match self {
+            Self::C => "clang",
+            Self::Cxx => "clang++",
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::C => "c",
+            Self::Cxx => "c++",
+        }
+    }
+
+    pub fn sysroot_target(self) -> &'static str {
+        match self {
+            Self::C => "cc-sysroot",
+            Self::Cxx => "cxx-sysroot",
+        }
+    }
+
+    fn parse(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|language| language.name() == name)
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct Invocation {
+    language: Language,
+    directory: PathBuf,
+    arguments: Vec<String>,
+}
+
+pub struct Compilation {
+    pub language: Language,
+    directory: PathBuf,
+    flags: Vec<String>,
+    file: String,
+}
+
+#[derive(Serialize)]
+struct Entry<'a> {
+    arguments: Vec<&'a str>,
+    directory: String,
+    file: &'a str,
+}
+
+pub fn wrap(args: Vec<OsString>) -> ExitCode {
+    let mut args = args.into_iter();
+    let language = args
+        .next()
+        .and_then(|name| Language::parse(&name.to_string_lossy()));
+    let (Some(language), Some(compiler)) = (language, args.next()) else {
+        eprintln!("Error: {WRAPPER_COMMAND} needs a language and a compiler");
+        return ExitCode::FAILURE;
+    };
+    let args: Vec<OsString> = args.collect();
+    if let Some(capture) = env::var_os(CAPTURE_VARIABLE) {
+        if let Err(error) = record(Path::new(&capture), language, &args) {
+            eprintln!("Warning: could not record a compile command: {error:#}");
+        }
+    }
+    let mut command = Command::new(&compiler);
+    command.args(&args);
+    execute(command, &compiler)
+}
+
+#[cfg(unix)]
+fn execute(mut command: Command, compiler: &OsString) -> ExitCode {
+    use std::os::unix::process::CommandExt;
+    let error = command.exec();
+    eprintln!(
+        "Error: could not run {}: {error}",
+        compiler.to_string_lossy()
+    );
+    ExitCode::FAILURE
+}
+
+#[cfg(not(unix))]
+fn execute(mut command: Command, compiler: &OsString) -> ExitCode {
+    match command.status() {
+        Ok(status) => status
+            .code()
+            .and_then(|code| u8::try_from(code).ok())
+            .map_or(ExitCode::FAILURE, ExitCode::from),
+        Err(error) => {
+            eprintln!(
+                "Error: could not run {}: {error}",
+                compiler.to_string_lossy()
+            );
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn record(capture: &Path, language: Language, args: &[OsString]) -> Result<()> {
+    let invocation = Invocation {
+        language,
+        directory: env::current_dir()?,
+        arguments: args
+            .iter()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect(),
+    };
+    let contents = serde_json::to_vec(&invocation)?;
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_nanos());
+    let pid = process::id();
+    for attempt in 0..MAX_ATTEMPTS {
+        let path = capture.join(format!("{pid}-{stamp}-{attempt}.json"));
+        match OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(mut file) => return Ok(file.write_all(&contents)?),
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error.into()),
+        }
+    }
+    bail!("no free file name in {}", capture.display())
+}
+
+pub struct Capture {
+    scratch: Scratch,
+}
+
+impl Capture {
+    pub fn new() -> Result<Self> {
+        Ok(Self {
+            scratch: Scratch::new(CAPTURE_PREFIX)?,
+        })
+    }
+
+    pub fn configure(&self, command: &mut Command) -> Result<()> {
+        let exe = env::current_exe().context("could not locate the bromine executable")?;
+        let exe = make_path(&exe).replace('$', "$$");
+        for language in Language::ALL {
+            command.arg(format!(
+                "{}=\"{exe}\" {WRAPPER_COMMAND} {} {}",
+                language.variable(),
+                language.name(),
+                language.compiler()
+            ));
+        }
+        command.env(CAPTURE_VARIABLE, self.scratch.path());
+        Ok(())
+    }
+
+    pub fn compilations(&self) -> Result<Vec<Compilation>> {
+        let mut paths: Vec<PathBuf> = fs::read_dir(self.scratch.path())?
+            .map(|entry| entry.map(|entry| entry.path()))
+            .collect::<io::Result<_>>()?;
+        paths.sort();
+        let mut compilations = BTreeMap::new();
+        for path in paths {
+            let invocation: Invocation = serde_json::from_slice(&fs::read(&path)?)
+                .with_context(|| format!("could not read {}", path.display()))?;
+            for compilation in split(invocation) {
+                compilations.insert(compilation.file.clone(), compilation);
+            }
+        }
+        Ok(compilations.into_values().collect())
+    }
+}
+
+pub fn make_path(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
+fn split(invocation: Invocation) -> Vec<Compilation> {
+    let mut flags = Vec::new();
+    let mut sources = Vec::new();
+    let mut args = invocation.arguments.into_iter();
+    while let Some(arg) = args.next() {
+        if NOT_COMPILING.contains(&arg.as_str()) {
+            return Vec::new();
+        }
+        if let Some((_, count)) = IGNORED_FLAGS.iter().find(|(flag, _)| *flag == arg) {
+            args.by_ref().take(*count).for_each(drop);
+            continue;
+        }
+        if LINKER_PREFIXES
+            .iter()
+            .any(|prefix| arg.len() > prefix.len() && arg.starts_with(prefix))
+        {
+            continue;
+        }
+        if PAIRED_FLAGS.contains(&arg.as_str()) {
+            flags.push(arg);
+            flags.extend(args.next());
+            continue;
+        }
+        if !arg.starts_with('-') && is_source(&arg) {
+            sources.push(arg);
+            continue;
+        }
+        flags.push(arg);
+    }
+    sources
+        .into_iter()
+        .map(|source| Compilation {
+            language: invocation.language,
+            file: invocation
+                .directory
+                .join(&source)
+                .to_string_lossy()
+                .into_owned(),
+            directory: invocation.directory.clone(),
+            flags: flags.clone(),
+        })
+        .collect()
+}
+
+fn is_source(arg: &str) -> bool {
+    Path::new(arg)
+        .extension()
+        .is_some_and(|extension| SOURCE_EXTENSIONS.iter().any(|known| extension == *known))
+}
+
+pub fn search_list(output: &str) -> Vec<String> {
+    output
+        .lines()
+        .map(str::trim)
+        .skip_while(|line| *line != SEARCH_START)
+        .skip(1)
+        .take_while(|line| *line != SEARCH_END)
+        .map(|line| format!("{ISYSTEM_FLAG}{line}"))
+        .collect()
+}
+
+pub enum Destination {
+    Project(PathBuf),
+    File(PathBuf),
+    Stdout,
+}
+
+pub fn write(
+    destination: &Destination,
+    compilations: &[Compilation],
+    sysroots: &BTreeMap<Language, Vec<String>>,
+) -> Result<()> {
+    let platform: &[&str] = if cfg!(windows) { &WINDOWS_FLAGS } else { &[] };
+    let new: BTreeSet<&str> = compilations.iter().map(|c| c.file.as_str()).collect();
+    let mut entries: Vec<Value> = match destination {
+        Destination::Project(path) => existing(path)?
+            .into_iter()
+            .filter(|entry| {
+                entry
+                    .get(FILE_KEY)
+                    .and_then(Value::as_str)
+                    .is_none_or(|file| !new.contains(file))
+            })
+            .collect(),
+        Destination::File(_) | Destination::Stdout => Vec::new(),
+    };
+    for compilation in compilations {
+        let includes = sysroots
+            .get(&compilation.language)
+            .map_or(&[][..], Vec::as_slice);
+        let arguments = [compilation.language.clang(), COMPILE_FLAG]
+            .into_iter()
+            .chain(TARGET_FLAGS)
+            .chain(platform.iter().copied())
+            .chain(includes.iter().map(String::as_str))
+            .chain(compilation.flags.iter().map(String::as_str))
+            .chain([compilation.file.as_str()])
+            .collect();
+        entries.push(serde_json::to_value(Entry {
+            arguments,
+            directory: compilation.directory.to_string_lossy().into_owned(),
+            file: &compilation.file,
+        })?);
+    }
+    let mut contents = Vec::new();
+    let mut serializer =
+        serde_json::Serializer::with_formatter(&mut contents, PrettyFormatter::with_indent(INDENT));
+    entries.serialize(&mut serializer)?;
+    match destination {
+        Destination::Project(path) | Destination::File(path) => fs::write(path, &contents)
+            .with_context(|| format!("could not write {}", path.display())),
+        Destination::Stdout => Ok(io::stdout().lock().write_all(&contents)?),
+    }
+}
+
+fn existing(path: &Path) -> Result<Vec<Value>> {
+    match fs::read(path) {
+        Ok(contents) => Ok(serde_json::from_slice(&contents).unwrap_or_default()),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(Vec::new()),
+        Err(error) => Err(error).with_context(|| format!("could not read {}", path.display())),
+    }
+}
+
+impl Compilation {
+    pub fn languages(compilations: &[Self]) -> BTreeSet<Language> {
+        compilations.iter().map(|c| c.language).collect()
+    }
+}

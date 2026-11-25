@@ -93,6 +93,14 @@ impl Output {
         }
     }
 
+    pub fn json(&self) -> bool {
+        self.json
+    }
+
+    pub fn stream(&self, stream: &str, text: &str) {
+        emit(&json!({ "type": "output", "stream": stream, "text": text }));
+    }
+
     pub fn confirm(&self, question: &str, default: bool) -> bool {
         if !self.interactive {
             return default;
