@@ -1,0 +1,161 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ */
+
+use std::fmt::Write as _;
+use std::io::{self, BufRead, IsTerminal, Write};
+
+use bromine_project::Interaction;
+use serde::Serialize;
+use serde_json::json;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Level {
+    Debug,
+    Info,
+    Warning,
+    Error,
+}
+
+impl Level {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Debug => "debug",
+            Self::Info => "info",
+            Self::Warning => "warning",
+            Self::Error => "error",
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct Output {
+    json: bool,
+    threshold: Level,
+    interactive: bool,
+}
+
+impl Output {
+    pub fn new(json: bool, threshold: Level) -> Self {
+        let interactive = !json && io::stdin().is_terminal() && io::stderr().is_terminal();
+        Self {
+            json,
+            threshold,
+            interactive,
+        }
+    }
+
+    pub fn debug(&self, message: &str) {
+        self.log(Level::Debug, message);
+    }
+
+    pub fn info(&self, message: &str) {
+        self.log(Level::Info, message);
+    }
+
+    pub fn warn(&self, message: &str) {
+        self.log(Level::Warning, message);
+    }
+
+    pub fn error(&self, message: &str) {
+        self.log(Level::Error, message);
+    }
+
+    pub fn log(&self, level: Level, message: &str) {
+        if level < self.threshold {
+            return;
+        }
+        if self.json {
+            emit(&json!({ "type": "message", "level": level.name(), "text": message }));
+            return;
+        }
+        match level {
+            Level::Debug => eprintln!("{message}"),
+            Level::Info => println!("{message}"),
+            Level::Warning => eprintln!("Warning: {message}"),
+            Level::Error => eprintln!("Error: {message}"),
+        }
+    }
+
+    pub fn result<T: Serialize>(&self, kind: &str, data: &T, human: impl FnOnce() -> String) {
+        if self.json {
+            emit(&json!({ "type": "result", "kind": kind, "data": data }));
+        } else {
+            let text = human();
+            if !text.is_empty() {
+                println!("{}", text.trim_end());
+            }
+        }
+    }
+
+    pub fn confirm(&self, question: &str, default: bool) -> bool {
+        if !self.interactive {
+            return default;
+        }
+        let choices = if default { "[Y/n]" } else { "[y/N]" };
+        eprint!("{question} {choices} ");
+        io::stderr().flush().ok();
+        let mut answer = String::new();
+        if io::stdin().lock().read_line(&mut answer).is_err() {
+            return default;
+        }
+        match answer.trim().to_ascii_lowercase().as_str() {
+            "y" | "yes" => true,
+            "n" | "no" => false,
+            _ => default,
+        }
+    }
+
+    pub fn interaction(&self) -> Prompter<'_> {
+        Prompter(self)
+    }
+}
+
+pub struct Prompter<'a>(&'a Output);
+
+impl Interaction for Prompter<'_> {
+    fn confirm(&mut self, question: &str, default: bool) -> bool {
+        self.0.confirm(question, default)
+    }
+
+    fn warn(&mut self, message: &str) {
+        self.0.warn(message);
+    }
+}
+
+fn emit(value: &serde_json::Value) {
+    let mut stdout = io::stdout().lock();
+    writeln!(stdout, "{value}").ok();
+}
+
+pub fn table(headers: &[&str], rows: &[Vec<String>]) -> String {
+    let mut widths: Vec<usize> = headers.iter().map(|h| h.len()).collect();
+    for row in rows {
+        for (width, cell) in widths.iter_mut().zip(row) {
+            *width = (*width).max(cell.len());
+        }
+    }
+    let mut text = String::new();
+    let mut line = |cells: &mut dyn Iterator<Item = &str>| {
+        let row: Vec<String> = cells
+            .zip(&widths)
+            .map(|(cell, width)| format!("{cell:<width$}"))
+            .collect();
+        writeln!(text, "{}", row.join("  ").trim_end()).ok();
+    };
+    line(&mut headers.iter().copied());
+    line(
+        &mut widths
+            .iter()
+            .map(|width| "-".repeat(*width))
+            .collect::<Vec<_>>()
+            .iter()
+            .map(String::as_str),
+    );
+    for row in rows {
+        line(&mut row.iter().map(String::as_str));
+    }
+    text
+}

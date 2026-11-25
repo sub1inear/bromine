@@ -1,0 +1,60 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ */
+
+mod args;
+mod cli;
+mod commands;
+mod conductor;
+mod http;
+mod locations;
+mod make;
+mod output;
+
+use std::process::ExitCode;
+
+use clap::{CommandFactory, FromArgMatches};
+
+use cli::{Cli, ConductorCommand, GlobalArgs, LogLevel};
+use output::{Level, Output};
+
+fn main() -> ExitCode {
+    let root = Cli::command();
+    let (args, options) = args::split(
+        &root,
+        std::env::args().collect(),
+        &ConductorCommand::ACCEPTS_TEMPLATE_OPTIONS,
+    );
+    let cli = match root
+        .try_get_matches_from(args)
+        .and_then(|matches| Cli::from_arg_matches(&matches))
+    {
+        Ok(cli) => cli,
+        Err(error) => error.exit(),
+    };
+    let out = Output::new(
+        cli.global.json || cli.global.machine_output,
+        threshold(&cli.global),
+    );
+    match commands::run(cli.command, options, &out) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            out.error(&format!("{error:#}"));
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn threshold(global: &GlobalArgs) -> Level {
+    if global.debug || global.verbose {
+        return Level::Debug;
+    }
+    match global.log {
+        Some(LogLevel::Debug) => Level::Debug,
+        Some(LogLevel::Warning) => Level::Warning,
+        Some(LogLevel::Error | LogLevel::Critical) => Level::Error,
+        Some(LogLevel::Info) | None => Level::Info,
+    }
+}
