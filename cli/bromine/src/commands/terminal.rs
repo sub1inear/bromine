@@ -86,7 +86,8 @@ fn resolve_port(port: &str, out: &Output) -> Result<Option<(String, bool)>> {
             Ok(resolve_v5_port(None, PortKind::User, false, out)?.map(|p| (p.name, p.controller)))
         }
         CORTEX_PORT => bail!("Bromine only supports the V5; cortex devices need pros-cli"),
-        name => Ok(Some((name.to_owned(), false))),
+        name => Ok(resolve_v5_port(Some(name), PortKind::User, false, out)?
+            .map(|p| (p.name, p.controller))),
     }
 }
 
@@ -114,6 +115,9 @@ fn run(user: &mut UserPort, args: &TerminalArgs, out: &Output) -> Result<()> {
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => input_open = false,
             }
+        }
+        if !input_open && out.json() {
+            break;
         }
         let bytes = match user.read() {
             Ok(bytes) => bytes,

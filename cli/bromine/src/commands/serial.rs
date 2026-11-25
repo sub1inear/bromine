@@ -72,9 +72,14 @@ pub fn resolve_v5_port(
     out: &Output,
 ) -> Result<Option<ResolvedPort>> {
     if let Some(port) = port {
+        let controller = kind == PortKind::User
+            && ports::find_v5_ports(kind)
+                .unwrap_or_default()
+                .iter()
+                .any(|found| found.device == port && found.is_controller());
         return Ok(Some(ResolvedPort {
             name: port.to_owned(),
-            controller: false,
+            controller,
         }));
     }
     let found = ports::find_v5_ports(kind)?;
@@ -113,7 +118,7 @@ pub fn resolve_v5_port(
             ) {
                 Some(index) => Ok(Some(ResolvedPort {
                     name: choices[index].clone(),
-                    controller: false,
+                    controller: kind == PortKind::User && several[index].is_controller(),
                 })),
                 None => bail!(
                     "multiple V5 ports were found ({}); pass the port to use",
