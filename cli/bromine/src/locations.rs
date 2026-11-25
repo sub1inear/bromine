@@ -8,6 +8,7 @@ use std::env;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
+use bromine_toolchain::Toolchains;
 use directories::{BaseDirs, ProjectDirs};
 
 const HOME_VARIABLE: &str = "BROMINE_HOME";
@@ -16,6 +17,7 @@ const STATE_FILE: &str = "conductor.json";
 const TEMPLATES: &str = "templates";
 const DEPOTS: &str = "depots";
 const DOWNLOADS: &str = "downloads";
+const TOOLCHAINS: &str = "toolchains";
 const PROS_CLI_APPLICATION: &str = "PROS";
 const PROS_CLI_POSIX_APPLICATION: &str = "pros";
 const PROS_CLI_CONDUCTOR: &str = "conductor.pros";
@@ -25,6 +27,7 @@ pub struct Locations {
     config: PathBuf,
     cache: PathBuf,
     data: PathBuf,
+    local_data: PathBuf,
 }
 
 impl Locations {
@@ -34,7 +37,8 @@ impl Locations {
             return Ok(Self {
                 config: home.clone(),
                 cache: home.join("cache"),
-                data: home,
+                data: home.clone(),
+                local_data: home,
             });
         }
         let dirs = ProjectDirs::from("", "", APPLICATION)
@@ -43,6 +47,7 @@ impl Locations {
             config: dirs.config_dir().to_path_buf(),
             cache: dirs.cache_dir().to_path_buf(),
             data: dirs.data_dir().to_path_buf(),
+            local_data: dirs.data_local_dir().to_path_buf(),
         })
     }
 
@@ -60,6 +65,10 @@ impl Locations {
 
     pub fn downloads(&self) -> PathBuf {
         self.cache.join(DOWNLOADS)
+    }
+
+    pub fn toolchains(&self) -> Toolchains {
+        Toolchains::new(self.local_data.join(TOOLCHAINS), self.downloads())
     }
 
     pub fn pros_cli_conductor() -> Option<PathBuf> {

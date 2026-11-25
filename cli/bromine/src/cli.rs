@@ -64,7 +64,27 @@ pub enum LogLevel {
 #[derive(Debug, Subcommand)]
 pub enum Command {
     #[command(subcommand, visible_aliases = ["cond", "c", "conduct"], about = "Manage projects and templates")]
-    Conductor(ConductorCommand),
+    Conductor(Box<ConductorCommand>),
+    #[command(subcommand, about = "Manage the pinned build toolchain")]
+    Toolchain(ToolchainCommand),
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ToolchainCommand {
+    #[command(about = "Download, verify and unpack the pinned toolchain")]
+    Install(ToolchainInstallArgs),
+    #[command(about = "Print the toolchain's executable directories")]
+    Path,
+    #[command(about = "List pinned and installed toolchain components")]
+    List,
+}
+
+#[derive(Debug, Args)]
+pub struct ToolchainInstallArgs {
+    #[arg(long, help = "Reinstall components that are already installed")]
+    pub force: bool,
+    #[arg(long, help = "Remove installed components that are no longer pinned")]
+    pub prune: bool,
 }
 
 #[derive(Debug, Subcommand)]

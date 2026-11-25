@@ -11,6 +11,9 @@ use bromine_project::Interaction;
 use serde::Serialize;
 use serde_json::json;
 
+const PERCENT: u64 = 100;
+const MEBIBYTE: u64 = 1 << 20;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
     Debug,
@@ -110,6 +113,57 @@ impl Output {
 
     pub fn interaction(&self) -> Prompter<'_> {
         Prompter(self)
+    }
+
+    pub fn progress(&self, task: &str) -> Progress<'_> {
+        let live = !self.json && self.threshold <= Level::Info && io::stderr().is_terminal();
+        Progress {
+            out: self,
+            task: task.to_owned(),
+            live,
+            step: None,
+            drawn: false,
+        }
+    }
+}
+
+pub struct Progress<'a> {
+    out: &'a Output,
+    task: String,
+    live: bool,
+    step: Option<u64>,
+    drawn: bool,
+}
+
+impl Progress<'_> {
+    pub fn update(&mut self, done: u64, total: Option<u64>) {
+        let step = match total {
+            Some(total) if total > 0 => done.saturating_mul(PERCENT) / total,
+            _ => done / MEBIBYTE,
+        };
+        if self.step == Some(step) {
+            return;
+        }
+        self.step = Some(step);
+        if self.out.json {
+            emit(&json!({ "type": "progress", "task": self.task, "done": done, "total": total }));
+        } else if self.live {
+            let amount = match total {
+                Some(total) if total > 0 => format!("{step}% of {} MiB", total.div_ceil(MEBIBYTE)),
+                _ => format!("{} MiB", done / MEBIBYTE),
+            };
+            eprint!("\r{}: {amount}", self.task);
+            io::stderr().flush().ok();
+            self.drawn = true;
+        }
+    }
+}
+
+impl Drop for Progress<'_> {
+    fn drop(&mut self) {
+        if self.drawn {
+            eprintln!();
+        }
     }
 }
 

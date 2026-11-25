@@ -5,6 +5,7 @@
  */
 
 mod conductor;
+mod toolchain;
 
 use anyhow::Result;
 
@@ -14,6 +15,7 @@ use crate::output::Output;
 
 pub fn run(command: Command, options: TemplateOptions, out: &Output) -> Result<()> {
     match command {
-        Command::Conductor(command) => conductor::run(command, options, out),
+        Command::Conductor(command) => conductor::run(*command, options, out),
+        Command::Toolchain(command) => toolchain::run(command, out),
     }
 }
