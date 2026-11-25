@@ -16,6 +16,10 @@ contains or is derived from the following third-party code:
 - [vex-hal](https://github.com/2wiceUponATime/vex-hal), Copyright (c) 2026 Gabe
   Schrock, MIT licensed. Jump table offsets missing from or incorrect in vex-sdk
   are taken from it.
+- [newlib](https://sourceware.org/newlib/) from the Arm GNU Toolchain
+  14.3.Rel1 source release, distributed under the licenses listed in its
+  `COPYING.NEWLIB` (BSD-style and similar permissive licenses). The template's
+  `firmware/libc.a` and `firmware/libm.a` are built from it.
 
 The MIT license under which vex-sdk and vex-hal are distributed:
 
