@@ -9,7 +9,13 @@
     "url": "https://github.com/sub1inear/bromine-os.git",
     "directory": "extension"
   },
+  "bugs": {
+    "url": "https://github.com/sub1inear/bromine-os/issues"
+  },
+  "homepage": "https://github.com/sub1inear/bromine-os#readme",
   "license": "MPL-2.0",
+  "preview": true,
+  "pricing": "Free",
   "icon": "assets/icon.png",
   "galleryBanner": {
     "color": "#181818",
@@ -383,14 +389,19 @@
     "check-types": "tsc --noEmit",
     "lint": "eslint src",
     "format": "prettier --write src esbuild.mjs eslint.config.mjs pin-cli.mjs",
-    "pin-cli": "node pin-cli.mjs"
+    "pin-cli": "node pin-cli.mjs",
+    "vsix": "node -e \"require('node:fs').copyFileSync('../LICENSE', 'LICENSE')\" && vsce package --no-dependencies",
+    "publish-marketplace": "vsce publish --no-dependencies --packagePath",
+    "publish-open-vsx": "ovsx publish --no-dependencies --packagePath"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "18.x",
     "@types/vscode": "~1.82.0",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "eslint": "^10.15.0",
+    "ovsx": "^1.4.0",
     "prettier": "^3.10.1",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0"

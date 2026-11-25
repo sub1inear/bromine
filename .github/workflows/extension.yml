@@ -1,0 +1,100 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+name: extension
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to the Visual Studio Marketplace and Open VSX
+        type: boolean
+        default: false
+  push:
+    tags:
+      - 'extension-v*'
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 24
+
+defaults:
+  run:
+    shell: bash
+    working-directory: extension
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+
+      - run: npm ci
+
+      - name: Check version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "extension-v$(node -p 'require("./package.json").version')"
+
+      - name: Check CLI pin
+        if: github.ref_type == 'tag'
+        run: node -e 'process.exit(Object.keys(require("./src/pin.json").sha256).length > 0 ? 0 : 1)'
+
+      - name: Package
+        run: npm run vsix
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: extension
+          path: extension/*.vsix
+          if-no-files-found: error
+
+      - name: Create draft release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" *.vsix
+
+  publish:
+    needs: package
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: marketplace
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+
+      - run: npm ci
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: extension
+          path: extension/dist-vsix
+
+      - name: Publish to the Visual Studio Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: npm run publish-marketplace -- dist-vsix/*.vsix
+
+      - name: Publish to Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: npm run publish-open-vsx -- dist-vsix/*.vsix

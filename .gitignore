@@ -26,6 +26,7 @@ cli/target/
 extension/node_modules/
 extension/dist/
 extension/out/
+extension/LICENSE
 *.vsix
 
 # Docs site

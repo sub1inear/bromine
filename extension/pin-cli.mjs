@@ -26,11 +26,12 @@ if (!response.ok) {
   process.exit(1);
 }
 
+const prefix = `bromine-${version}-`;
 const sha256 = {};
 for (const line of (await response.text()).split(/\r?\n/)) {
   const match = LINE_PATTERN.exec(line.trim());
-  if (match && match[2] === version) {
-    sha256[match[3]] = match[1];
+  if (match && match[2].startsWith(prefix) && ARCHIVE_PATTERN.test(match[2])) {
+    sha256[match[2].slice(prefix.length).replace(ARCHIVE_PATTERN, "")] = match[1];
   }
 }
 if (Object.keys(sha256).length === 0) {
