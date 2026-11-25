@@ -1,0 +1,546 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ */
+
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import * as vscode from "vscode";
+import type { Bootstrap } from "./bootstrap";
+import type { BuildOutput } from "./build";
+import type { Cli, CliRecord, RunOutcome } from "./cli";
+import { choosePort } from "./device";
+import type { Project, Projects } from "./project";
+import { isTemplateRef, queryTemplates, type TemplateRef, templateSpec } from "./templates";
+
+const SHOW_OUTPUT = "Show Output";
+const STATUS_TIMEOUT = 5000;
+const PERCENT = 100;
+const CAPTURE_FILE = "capture.png";
+const TEAM_NUMBER_LIMIT = 7;
+const ROBOT_NAME_LIMIT = 16;
+const PROJECT_REPORT = "project-report";
+const END_OF_OPTIONS = "--";
+const DEFAULT_TARGET = "v5";
+const TARGETS = [DEFAULT_TARGET, "cortex"];
+const LATEST = "latest";
+const KERNEL = "kernel";
+const INVALID_NAME = /[<>:"/\\|?*]/;
+const RESERVED_NAMES = [".", ".."];
+
+interface TaskOptions {
+  readonly project?: Project;
+  readonly build?: boolean;
+}
+
+interface Variable {
+  readonly key: string;
+  readonly title: string;
+  readonly limit: number;
+}
+
+const TEAM_NUMBER: Variable = { key: "teamnumber", title: "Team Number", limit: TEAM_NUMBER_LIMIT };
+const ROBOT_NAME: Variable = { key: "robotname", title: "Robot Name", limit: ROBOT_NAME_LIMIT };
+
+interface Upgrade {
+  readonly name: string;
+  readonly version: string;
+}
+
+function upgrades(data: unknown): Upgrade[] {
+  if (typeof data !== "object" || data === null || !("project" in data)) {
+    return [];
+  }
+  const project: unknown = data.project;
+  if (typeof project !== "object" || project === null || !("templates" in project)) {
+    return [];
+  }
+  const templates: unknown = project.templates;
+  if (!Array.isArray(templates)) {
+    return [];
+  }
+  return templates.flatMap((template: unknown): Upgrade[] => {
+    if (typeof template !== "object" || template === null) {
+      return [];
+    }
+    const name = "name" in template ? template.name : undefined;
+    const versions = "upgrades" in template ? template.upgrades : undefined;
+    const newest: unknown = Array.isArray(versions) ? versions[0] : undefined;
+    return typeof name === "string" && typeof newest === "string"
+      ? [{ name, version: newest }]
+      : [];
+  });
+}
+
+function done(message: string): void {
+  vscode.window.setStatusBarMessage(`$(check) ${message}`, STATUS_TIMEOUT);
+}
+
+export class Commands {
+  private busy: string | undefined;
+
+  constructor(
+    private readonly cli: Cli,
+    private readonly bootstrap: Bootstrap,
+    private readonly projects: Projects,
+    private readonly output: BuildOutput,
+    private readonly log: vscode.LogOutputChannel,
+  ) {}
+
+  register(): vscode.Disposable[] {
+    const commands: Readonly<Record<string, (node?: unknown) => Promise<unknown>>> = {
+      "bromine.build": () => this.withProject("Build", (project) => this.build(project)),
+      "bromine.clean": () => this.withProject("Clean", (project) => this.clean(project)),
+      "bromine.upload": () => this.withProject("Upload", (project) => this.upload(project)),
+      "bromine.buildUpload": () =>
+        this.withProject("Build & Upload", async (project) => {
+          if (await this.build(project)) {
+            await this.upload(project);
+          }
+        }),
+      "bromine.run": () => this.withProject("Run", (project) => this.run(project)),
+      "bromine.stop": () => this.guard("Stop", () => this.stop()),
+      "bromine.capture": () => this.capture(),
+      "bromine.setTeamNumber": () => this.setVariable(TEAM_NUMBER),
+      "bromine.setRobotName": () => this.setVariable(ROBOT_NAME),
+      "bromine.infoProject": () => this.info(),
+      "bromine.upgradeProject": () =>
+        this.withProject("Upgrade Project", (project) => this.upgrade(project)),
+      "bromine.resetConductor": () => this.resetConductor(),
+      "bromine.newProject": () => this.newProject(),
+      "bromine.installTemplate": (node) =>
+        this.withProject("Install Template", (project) =>
+          this.install(project, isTemplateRef(node) ? node : undefined),
+        ),
+      "bromine.uninstallTemplate": (node) =>
+        this.withProject("Uninstall Template", (project) =>
+          this.uninstall(project, isTemplateRef(node) ? node : undefined),
+        ),
+      "bromine.selectProject": () => this.projects.select(),
+    };
+    return Object.entries(commands).map(([id, handler]) =>
+      vscode.commands.registerCommand(id, handler),
+    );
+  }
+
+  private async guard(title: string, action: () => Promise<unknown>): Promise<void> {
+    if (this.busy) {
+      void vscode.window.showInformationMessage(`Bromine is busy: ${this.busy}`);
+      return;
+    }
+    this.busy = title;
+    try {
+      await this.bootstrap.ready();
+      await action();
+    } finally {
+      this.busy = undefined;
+    }
+  }
+
+  private withProject(title: string, action: (project: Project) => Promise<unknown>) {
+    const project = this.projects.require();
+    return project ? this.guard(title, () => action(project)) : Promise.resolve();
+  }
+
+  private async task(
+    title: string,
+    args: readonly string[],
+    options: TaskOptions = {},
+  ): Promise<RunOutcome | undefined> {
+    const outcome = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title, cancellable: true },
+      async (progress, token) => {
+        const onRecord = (record: CliRecord): void => {
+          if (record.type === "progress") {
+            const fraction = record.total ? record.done / record.total : undefined;
+            const percent =
+              fraction === undefined ? "" : ` (${String(Math.floor(fraction * PERCENT))}%)`;
+            progress.report({ message: `${record.task}${percent}` });
+          } else if (record.type === "output") {
+            if (options.build) {
+              this.output.line(record.text);
+            } else {
+              this.log.info(record.text);
+            }
+          }
+        };
+        const run = await this.cli.run(args, {
+          ...(options.project ? { cwd: options.project.root.fsPath } : {}),
+          token,
+          onRecord,
+        });
+        return token.isCancellationRequested ? undefined : run;
+      },
+    );
+    if (!outcome) {
+      return undefined;
+    }
+    if (outcome.code !== 0) {
+      const detail = outcome.errors.at(-1) ?? `exited with code ${String(outcome.code)}`;
+      void vscode.window
+        .showErrorMessage(`${title} failed: ${detail}`, SHOW_OUTPUT)
+        .then((choice) => {
+          if (choice === SHOW_OUTPUT) {
+            if (options.build) {
+              this.output.show();
+            } else {
+              this.log.show();
+            }
+          }
+        });
+      return undefined;
+    }
+    return outcome;
+  }
+
+  private async save(project: Project): Promise<void> {
+    const root = project.root.fsPath + path.sep;
+    await Promise.all(
+      vscode.workspace.textDocuments
+        .filter((document) => document.isDirty && document.uri.fsPath.startsWith(root))
+        .map((document) => document.save()),
+    );
+  }
+
+  private async make(project: Project, title: string, targets: readonly string[]) {
+    await this.save(project);
+    this.output.start(project.root, `${title}: ${project.root.fsPath}`);
+    return this.task(title, ["make", "--project", project.root.fsPath, ...targets], {
+      project,
+      build: true,
+    });
+  }
+
+  private async build(project: Project): Promise<boolean> {
+    const outcome = await this.make(project, `Building ${project.name}`, []);
+    if (outcome) {
+      done(`Built ${project.name}`);
+    }
+    return outcome !== undefined;
+  }
+
+  private async clean(project: Project): Promise<void> {
+    if (await this.make(project, `Cleaning ${project.name}`, ["clean"])) {
+      done(`Cleaned ${project.name}`);
+    }
+  }
+
+  private async upload(project: Project): Promise<void> {
+    const port = await choosePort(this.cli);
+    if (!port) {
+      return;
+    }
+    const args = ["upload", project.root.fsPath, ...port];
+    if (await this.task(`Uploading ${project.name}`, args, { project })) {
+      done(`Uploaded ${project.name}`);
+    }
+  }
+
+  private async run(project: Project): Promise<void> {
+    const port = await choosePort(this.cli);
+    if (!port) {
+      return;
+    }
+    const args = ["v5", "run", String(project.slot), ...port];
+    if (await this.task(`Running slot ${String(project.slot)}`, args, { project })) {
+      done(`Running slot ${String(project.slot)}`);
+    }
+  }
+
+  private async stop(): Promise<void> {
+    const port = await choosePort(this.cli);
+    if (!port) {
+      return;
+    }
+    if (await this.task("Stopping program", ["v5", "stop", ...port])) {
+      done("Stopped program");
+    }
+  }
+
+  private async capture(): Promise<void> {
+    const folder =
+      this.projects.active?.root ??
+      vscode.workspace.workspaceFolders?.[0]?.uri ??
+      vscode.Uri.file(os.homedir());
+    const target = await vscode.window.showSaveDialog({
+      title: "Save Brain Screen Capture",
+      defaultUri: vscode.Uri.joinPath(folder, CAPTURE_FILE),
+      filters: { PNG: ["png"] },
+    });
+    if (!target) {
+      return;
+    }
+    await this.guard("Capture", async () => {
+      const port = await choosePort(this.cli);
+      if (!port) {
+        return;
+      }
+      const args = ["v5", "capture", target.fsPath, ...port, "--force"];
+      if (await this.task("Capturing brain screen", args)) {
+        await vscode.commands.executeCommand("vscode.open", target);
+      }
+    });
+  }
+
+  private async setVariable(variable: Variable): Promise<void> {
+    const value = await vscode.window.showInputBox({
+      title: `Set ${variable.title}`,
+      prompt: `Up to ${String(variable.limit)} characters`,
+      validateInput: (text) => {
+        if (!text) {
+          return `Enter a ${variable.title.toLowerCase()}`;
+        }
+        return Array.from(text).length > variable.limit
+          ? `At most ${String(variable.limit)} characters`
+          : undefined;
+      },
+    });
+    if (!value) {
+      return;
+    }
+    await this.guard(`Set ${variable.title}`, async () => {
+      const port = await choosePort(this.cli);
+      if (!port) {
+        return;
+      }
+      const args = ["v5", "set-variable", variable.key, END_OF_OPTIONS, value, ...port];
+      if (await this.task(`Setting ${variable.title.toLowerCase()}`, args)) {
+        void vscode.window.showInformationMessage(`${variable.title} set to ${value}`);
+      }
+    });
+  }
+
+  private async info(): Promise<void> {
+    const project = this.projects.require();
+    if (!project) {
+      return;
+    }
+    const templates = project.templates
+      .map((template) => `${template.name} ${template.version}`)
+      .join(", ");
+    await vscode.window.showInformationMessage(
+      `${project.name} (${project.target}): ${templates || "no templates"}`,
+    );
+  }
+
+  private async upgrade(project: Project): Promise<void> {
+    const root = project.root.fsPath;
+    const report = await this.task(
+      "Checking for upgrades",
+      ["conductor", "info-project", "--ls-upgrades", "--project", root],
+      { project },
+    );
+    if (!report) {
+      return;
+    }
+    const available = upgrades(report.results.get(PROJECT_REPORT));
+    if (available.length === 0) {
+      void vscode.window.showInformationMessage(`${project.name} is up to date`);
+      return;
+    }
+    const list = available.map((upgrade) => `${upgrade.name} ${upgrade.version}`).join(", ");
+    const confirm = "Upgrade";
+    const choice = await vscode.window.showWarningMessage(
+      `Upgrade ${project.name} to ${list}? There may be breaking changes.`,
+      { modal: true },
+      confirm,
+    );
+    if (choice !== confirm) {
+      return;
+    }
+    if (
+      await this.task(`Upgrading ${project.name}`, ["conductor", "upgrade", "--project", root], {
+        project,
+      })
+    ) {
+      await this.projects.refresh();
+      void vscode.window.showInformationMessage(`Upgraded ${project.name} to ${list}`);
+    }
+  }
+
+  private async resetConductor(): Promise<void> {
+    const confirm = "Reset";
+    const choice = await vscode.window.showWarningMessage(
+      "Reset Conductor?",
+      {
+        modal: true,
+        detail:
+          "This removes every depot and cached template; new projects need an internet connection afterwards.",
+      },
+      confirm,
+    );
+    if (choice !== confirm) {
+      return;
+    }
+    await this.guard("Reset Conductor", async () => {
+      if (await this.task("Resetting conductor", ["conductor", "reset", "--force"])) {
+        void vscode.window.showInformationMessage("Conductor reset");
+      }
+    });
+  }
+
+  private async newProject(): Promise<void> {
+    const workspace = vscode.workspace.workspaceFolders?.[0]?.uri;
+    const folders = await vscode.window.showOpenDialog({
+      title: "Select a directory to create the project in",
+      openLabel: "Select Folder",
+      canSelectFolders: true,
+      canSelectFiles: false,
+      canSelectMany: false,
+      ...(workspace ? { defaultUri: workspace } : {}),
+    });
+    const parent = folders?.[0];
+    if (!parent) {
+      return;
+    }
+    const entered = await vscode.window.showInputBox({
+      title: "New Project",
+      prompt: "Enter a name for the project",
+      placeHolder: "my-project",
+      ignoreFocusOut: true,
+      validateInput: (text) => {
+        const trimmed = text.trim();
+        if (!trimmed) {
+          return "Enter a project name";
+        }
+        if (INVALID_NAME.test(trimmed) || RESERVED_NAMES.includes(trimmed)) {
+          return "Not a valid folder name";
+        }
+        return fs.existsSync(path.join(parent.fsPath, trimmed))
+          ? `${trimmed} already exists in this directory`
+          : undefined;
+      },
+    });
+    const name = entered?.trim();
+    if (!name) {
+      return;
+    }
+    const target = await vscode.window.showQuickPick(TARGETS, {
+      title: "Select the target device",
+      placeHolder: DEFAULT_TARGET,
+      ignoreFocusOut: true,
+    });
+    if (!target) {
+      return;
+    }
+    const root = vscode.Uri.joinPath(parent, name);
+    await this.guard("New Project", async () => {
+      const version = await this.pickKernel(target);
+      if (!version) {
+        return;
+      }
+      this.output.start(root, `Creating ${root.fsPath}`);
+      const args = ["conductor", "new-project", root.fsPath, target, version, "--build-cache"];
+      if (!(await this.task(`Creating ${name}`, args, { build: true }))) {
+        return;
+      }
+      const open = "Open";
+      const add = "Add to Workspace";
+      const choice = await vscode.window.showInformationMessage(`Created ${name}`, open, add);
+      if (choice === open) {
+        await vscode.commands.executeCommand("vscode.openFolder", root);
+      } else if (choice === add) {
+        const end = vscode.workspace.workspaceFolders?.length ?? 0;
+        vscode.workspace.updateWorkspaceFolders(end, 0, { uri: root });
+      }
+    });
+  }
+
+  private fetchTemplates(target: string, name?: string) {
+    return vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: "Fetching templates" },
+      () =>
+        queryTemplates(this.cli, target, name ? { name } : {}).catch((error: unknown) => {
+          this.log.warn(`Could not list templates: ${String(error)}`);
+          return [];
+        }),
+    );
+  }
+
+  private async pickKernel(target: string): Promise<string | undefined> {
+    const rows = await this.fetchTemplates(target, KERNEL);
+    const versions = new Set(rows.filter((row) => row.name === KERNEL).map((row) => row.version));
+    const picked = await vscode.window.showQuickPick(
+      [
+        { label: LATEST, description: "Recommended" },
+        ...[...versions].map((version) => ({ label: version })),
+      ],
+      { title: "Select Project Version", placeHolder: LATEST, ignoreFocusOut: true },
+    );
+    return picked?.label;
+  }
+
+  private async install(project: Project, chosen: TemplateRef | undefined): Promise<void> {
+    const template = chosen ?? (await this.pickTemplate(project));
+    if (!template) {
+      return;
+    }
+    const spec = templateSpec(template);
+    const args = ["conductor", "apply", "--project", project.root.fsPath, spec];
+    if (await this.task(`Installing ${spec}`, args, { project })) {
+      await this.projects.refresh();
+      done(`Installed ${spec} in ${project.name}`);
+    }
+  }
+
+  private async pickTemplate(project: Project): Promise<TemplateRef | undefined> {
+    const rows = await this.fetchTemplates(project.target);
+    if (rows.length === 0) {
+      void vscode.window.showInformationMessage(`No ${project.target} templates found`);
+      return undefined;
+    }
+    const picked = await vscode.window.showQuickPick(
+      rows.map((row) => {
+        const installed = project.templates.find((t) => t.name === row.name);
+        const detail = [
+          row.location,
+          row.local ? "cached" : "",
+          installed ? `${installed.version} installed` : "",
+        ];
+        return {
+          label: row.name,
+          description: row.version,
+          detail: detail.filter(Boolean).join(", "),
+          template: { name: row.name, version: row.version },
+        };
+      }),
+      { title: `Install Template in ${project.name}`, matchOnDetail: true },
+    );
+    return picked?.template;
+  }
+
+  private async uninstall(project: Project, chosen: TemplateRef | undefined): Promise<void> {
+    let template = chosen;
+    if (!template) {
+      const picked = await vscode.window.showQuickPick(
+        project.templates.map((t) => ({ label: t.name, description: t.version, template: t })),
+        { title: `Uninstall Template from ${project.name}` },
+      );
+      template = picked?.template;
+    }
+    if (!template) {
+      return;
+    }
+    const confirm = "Uninstall";
+    const choice = await vscode.window.showWarningMessage(
+      `Uninstall ${template.name} from ${project.name}?`,
+      {
+        modal: true,
+        ...(template.name === KERNEL
+          ? { detail: "The project cannot be built without a kernel." }
+          : {}),
+      },
+      confirm,
+    );
+    if (choice !== confirm) {
+      return;
+    }
+    const args = ["conductor", "uninstall", "--project", project.root.fsPath, template.name];
+    if (await this.task(`Uninstalling ${template.name}`, args, { project })) {
+      await this.projects.refresh();
+      done(`Uninstalled ${template.name} from ${project.name}`);
+    }
+  }
+}

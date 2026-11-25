@@ -183,6 +183,10 @@ export class Bootstrap {
     return this.running;
   }
 
+  ready(): Promise<void> {
+    return this.running ?? Promise.resolve();
+  }
+
   private async setup(): Promise<void> {
     try {
       await this.ensureCli();

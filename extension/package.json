@@ -45,6 +45,101 @@
     },
     "commands": [
       {
+        "command": "bromine.build",
+        "title": "Build",
+        "category": "Bromine",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "bromine.upload",
+        "title": "Upload",
+        "category": "Bromine",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "bromine.buildUpload",
+        "title": "Build & Upload",
+        "category": "Bromine",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "bromine.clean",
+        "title": "Clean",
+        "category": "Bromine"
+      },
+      {
+        "command": "bromine.run",
+        "title": "Run",
+        "category": "Bromine",
+        "icon": "$(play)"
+      },
+      {
+        "command": "bromine.stop",
+        "title": "Stop",
+        "category": "Bromine",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "bromine.capture",
+        "title": "Capture Brain Screen",
+        "category": "Bromine"
+      },
+      {
+        "command": "bromine.setTeamNumber",
+        "title": "Set Team Number",
+        "category": "Bromine"
+      },
+      {
+        "command": "bromine.setRobotName",
+        "title": "Set Robot Name",
+        "category": "Bromine"
+      },
+      {
+        "command": "bromine.infoProject",
+        "title": "Project Information",
+        "category": "Bromine"
+      },
+      {
+        "command": "bromine.upgradeProject",
+        "title": "Upgrade Project",
+        "category": "Bromine"
+      },
+      {
+        "command": "bromine.resetConductor",
+        "title": "Reset Conductor",
+        "category": "Bromine"
+      },
+      {
+        "command": "bromine.newProject",
+        "title": "New Project",
+        "category": "Bromine",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "bromine.installTemplate",
+        "title": "Install Template",
+        "category": "Bromine",
+        "icon": "$(add)"
+      },
+      {
+        "command": "bromine.uninstallTemplate",
+        "title": "Uninstall Template",
+        "category": "Bromine",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "bromine.refreshTemplates",
+        "title": "Refresh Templates",
+        "category": "Bromine",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "bromine.selectProject",
+        "title": "Select Project",
+        "category": "Bromine",
+        "icon": "$(folder-opened)"
+      },
+      {
         "command": "bromine.showOutput",
         "title": "Show Output",
         "category": "Bromine"
@@ -53,6 +148,144 @@
         "command": "bromine.setup",
         "title": "Install CLI and Toolchain",
         "category": "Bromine"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "bromine",
+          "title": "Bromine",
+          "icon": "assets/activitybar.svg"
+        }
+      ]
+    },
+    "views": {
+      "bromine": [
+        {
+          "id": "bromine.view",
+          "name": "Bromine",
+          "contextualTitle": "Bromine"
+        },
+        {
+          "id": "bromine.templates",
+          "name": "Templates",
+          "contextualTitle": "Bromine"
+        }
+      ]
+    },
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "bromine.build",
+          "when": "bromine.hasProject"
+        },
+        {
+          "command": "bromine.upload",
+          "when": "bromine.hasProject"
+        },
+        {
+          "command": "bromine.buildUpload",
+          "when": "bromine.hasProject"
+        },
+        {
+          "command": "bromine.clean",
+          "when": "bromine.hasProject"
+        },
+        {
+          "command": "bromine.run",
+          "when": "bromine.hasProject"
+        },
+        {
+          "command": "bromine.infoProject",
+          "when": "bromine.hasProject"
+        },
+        {
+          "command": "bromine.upgradeProject",
+          "when": "bromine.hasProject"
+        },
+        {
+          "command": "bromine.installTemplate",
+          "when": "bromine.hasProject"
+        },
+        {
+          "command": "bromine.uninstallTemplate",
+          "when": "bromine.hasProject"
+        },
+        {
+          "command": "bromine.selectProject",
+          "when": "bromine.hasManyProjects"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "bromine.installTemplate",
+          "when": "view == bromine.templates && bromine.hasProject && viewItem =~ /^template(Version)?$/",
+          "group": "inline"
+        },
+        {
+          "command": "bromine.uninstallTemplate",
+          "when": "view == bromine.templates && viewItem == template.installed",
+          "group": "inline"
+        },
+        {
+          "command": "bromine.uninstallTemplate",
+          "when": "view == bromine.view && viewItem == projectTemplate",
+          "group": "inline"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "bromine.buildUpload",
+          "when": "bromine.hasProject",
+          "group": "navigation@1"
+        },
+        {
+          "command": "bromine.run",
+          "when": "bromine.hasProject",
+          "group": "navigation@2"
+        },
+        {
+          "command": "bromine.stop",
+          "when": "bromine.hasProject",
+          "group": "navigation@3"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "bromine.selectProject",
+          "when": "view == bromine.view && bromine.hasManyProjects",
+          "group": "navigation"
+        },
+        {
+          "command": "bromine.newProject",
+          "when": "view == bromine.view",
+          "group": "navigation"
+        },
+        {
+          "command": "bromine.refreshTemplates",
+          "when": "view == bromine.templates",
+          "group": "navigation"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "bromine.build",
+        "key": "ctrl+alt+b",
+        "mac": "cmd+alt+b",
+        "when": "bromine.hasProject"
+      },
+      {
+        "command": "bromine.upload",
+        "key": "ctrl+alt+u",
+        "mac": "cmd+alt+u",
+        "when": "bromine.hasProject"
+      },
+      {
+        "command": "bromine.buildUpload",
+        "key": "ctrl+alt+m",
+        "mac": "cmd+alt+m",
+        "when": "bromine.hasProject"
       }
     ]
   },

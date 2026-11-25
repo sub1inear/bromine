@@ -6,31 +6,36 @@
 
 import * as vscode from "vscode";
 import { Bootstrap } from "./bootstrap";
+import { BuildOutput } from "./build";
 import { Cli } from "./cli";
-import { findProjects, PROJECT_FILE } from "./project";
+import { Commands } from "./commands";
+import { PROJECT_FILE, Projects } from "./project";
+import { createTemplatesView } from "./templates";
+import { createViews } from "./views";
 
 const OUTPUT_NAME = "Bromine";
-const HAS_PROJECT = "bromine.hasProject";
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const log = vscode.window.createOutputChannel(OUTPUT_NAME, { log: true });
   const cli = new Cli(log);
   const bootstrap = new Bootstrap(context.globalStorageUri, cli, log);
+  const projects = new Projects(context.workspaceState, log);
+  const output = new BuildOutput();
+  const commands = new Commands(cli, bootstrap, projects, output, log);
   context.subscriptions.push(
     log,
+    projects,
+    output,
     vscode.commands.registerCommand("bromine.showOutput", () => {
       log.show();
     }),
     vscode.commands.registerCommand("bromine.setup", () => bootstrap.start()),
+    ...commands.register(),
+    ...createViews(projects),
+    ...createTemplatesView(cli, bootstrap, projects),
   );
 
-  const refresh = async (): Promise<void> => {
-    const projects = await findProjects();
-    await vscode.commands.executeCommand("setContext", HAS_PROJECT, projects.length > 0);
-    for (const project of projects) {
-      log.info(`Project: ${project.name} (${project.target}) at ${project.root.fsPath}`);
-    }
-  };
+  const refresh = (): Promise<void> => projects.refresh();
   const watcher = vscode.workspace.createFileSystemWatcher(`**/${PROJECT_FILE}`);
   context.subscriptions.push(
     watcher,

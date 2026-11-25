@@ -120,7 +120,7 @@ export class Cli {
 
   async run(args: readonly string[], options: RunOptions = {}): Promise<RunOutcome> {
     const executable = this.executable();
-    const argv = [...args, JSON_FLAG];
+    const argv = [JSON_FLAG, ...args];
     this.log.info(`${executable} ${argv.join(" ")}`);
     const results = new Map<string, unknown>();
     const errors: string[] = [];
