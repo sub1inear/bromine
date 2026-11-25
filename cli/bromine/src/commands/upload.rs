@@ -67,6 +67,10 @@ pub fn upload(args: UploadArgs, out: &Output) -> Result<()> {
     let Some(port) = resolve_v5_port(port.as_deref(), PortKind::System, false, out)? else {
         bail!("No port provided or located. Make sure to specify --target if needed.");
     };
+    let finished = match &program.file_name {
+        Some(file) => format!("Finished uploading \"{}\" ({file}) to V5", program.name),
+        None => format!("Finished uploading \"{}\" to V5", program.name),
+    };
     let result = Uploaded {
         port: port.name.clone(),
         slot: program.slot,
@@ -77,7 +81,7 @@ pub fn upload(args: UploadArgs, out: &Output) -> Result<()> {
     let mut reporter = SerialReporter::new(out);
     upload::upload(&mut device, program, &mut reporter)?;
     drop(reporter);
-    out.result(RESULT_KIND, &result, String::new);
+    out.result(RESULT_KIND, &result, || finished);
     Ok(())
 }
 

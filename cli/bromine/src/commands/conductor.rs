@@ -309,8 +309,8 @@ fn info_project(conductor: &Conductor, args: InfoProjectArgs, out: &Output) -> R
 }
 
 fn print_report(report: &Report, upgrades: BTreeMap<String, Vec<String>>, out: &Output) {
-    let mut data = serde_json::to_value(report).unwrap_or_default();
-    if let Some(Value::Array(templates)) = data.get_mut("templates") {
+    let mut project = serde_json::to_value(report).unwrap_or_default();
+    if let Some(Value::Array(templates)) = project.get_mut("templates") {
         for template in templates.iter_mut().filter_map(Value::as_object_mut) {
             let name = template
                 .get("name")
@@ -322,6 +322,7 @@ fn print_report(report: &Report, upgrades: BTreeMap<String, Vec<String>>, out: &
             }
         }
     }
+    let data = serde_json::json!({ "project": project });
     out.result("project-report", &data, || {
         let header = format!(
             "Project for {} at {} ({})\n",

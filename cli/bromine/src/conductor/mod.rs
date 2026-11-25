@@ -28,6 +28,7 @@ const LATEST: &str = "latest";
 const ANY_VERSION: &str = ">=0";
 const PROS_3: u64 = 3;
 const PROS_4: u64 = 4;
+const APPLY_KIND: &str = "apply";
 const DEFAULT_LIBRARIES: [(u64, &str, &[&str]); 2] =
     [(PROS_4, "v5", &[LIBLVGL]), (PROS_3, "v5", &["okapilib"])];
 
@@ -379,15 +380,16 @@ impl<'a> Conductor<'a> {
             }
             action if request.force_apply || request.allows(action) => {
                 project.apply(&template, request.options, &mut self.out.interaction())?;
-                self.out
-                    .info(&format!("Finished applying {template} to {directory}"));
+                let text = format!("Finished applying {template} to {directory}");
+                self.out.result(APPLY_KIND, &text, || text.clone());
                 if add_liblvgl {
                     self.apply(project, Query::named(LIBLVGL), request.install_only())?;
                 }
             }
-            Action::AlreadyInstalled => self
-                .out
-                .info(&format!("{template} is already installed in {directory}")),
+            Action::AlreadyInstalled => {
+                let text = format!("{template} is already installed in {directory}");
+                self.out.result(APPLY_KIND, &text, || text.clone());
+            }
             action => bail!("not applying {template}: it is {action}, and that was not allowed"),
         }
         Ok(())

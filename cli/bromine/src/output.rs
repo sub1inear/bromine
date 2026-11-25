@@ -14,6 +14,15 @@ use serde_json::json;
 const PERCENT: u64 = 100;
 const MEBIBYTE: u64 = 1 << 20;
 const KIBIBYTE: u64 = 1 << 10;
+const MACHINE_PREFIX: &str = "Uc&42BWAaQ";
+const NOTIFY_VALUE: u64 = 0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Human,
+    Json,
+    Machine,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
@@ -32,20 +41,30 @@ impl Level {
             Self::Error => "error",
         }
     }
+
+    fn machine_name(self) -> &'static str {
+        match self {
+            Self::Debug => "DEBUG",
+            Self::Info => "INFO",
+            Self::Warning => "WARNING",
+            Self::Error => "ERROR",
+        }
+    }
 }
 
 #[derive(Debug)]
 pub struct Output {
-    json: bool,
+    mode: Mode,
     threshold: Level,
     interactive: bool,
 }
 
 impl Output {
-    pub fn new(json: bool, threshold: Level) -> Self {
-        let interactive = !json && io::stdin().is_terminal() && io::stderr().is_terminal();
+    pub fn new(mode: Mode, threshold: Level) -> Self {
+        let interactive =
+            mode == Mode::Human && io::stdin().is_terminal() && io::stderr().is_terminal();
         Self {
-            json,
+            mode,
             threshold,
             interactive,
         }
@@ -71,9 +90,30 @@ impl Output {
         if level < self.threshold {
             return;
         }
-        if self.json {
-            emit(&json!({ "type": "message", "level": level.name(), "text": message }));
-            return;
+        match (self.mode, level) {
+            (Mode::Json, _) => {
+                emit(&json!({ "type": "message", "level": level.name(), "text": message }));
+                return;
+            }
+            (Mode::Machine, Level::Info) => {
+                notify(
+                    "echo",
+                    json!({ "text": format!("{message}
+") }),
+                );
+                return;
+            }
+            (Mode::Machine, _) => {
+                let name = level.machine_name();
+                machine(&json!({
+                    "type": "log/message",
+                    "level": name,
+                    "message": format!("{name} - {message}"),
+                    "simpleMessage": message,
+                }));
+                return;
+            }
+            (Mode::Human, _) => {}
         }
         match level {
             Level::Debug => eprintln!("{message}"),
@@ -84,22 +124,40 @@ impl Output {
     }
 
     pub fn result<T: Serialize>(&self, kind: &str, data: &T, human: impl FnOnce() -> String) {
-        if self.json {
-            emit(&json!({ "type": "result", "kind": kind, "data": data }));
-        } else {
-            let text = human();
-            if !text.is_empty() {
-                println!("{}", text.trim_end());
+        match self.mode {
+            Mode::Json => emit(&json!({ "type": "result", "kind": kind, "data": data })),
+            Mode::Machine => machine(&json!({
+                "type": "finalize",
+                "method": kind,
+                "data": data,
+                "human": human().trim_end(),
+            })),
+            Mode::Human => {
+                let text = human();
+                if !text.is_empty() {
+                    println!("{}", text.trim_end());
+                }
             }
         }
     }
 
     pub fn json(&self) -> bool {
-        self.json
+        self.mode == Mode::Json
+    }
+
+    pub fn captures_output(&self) -> bool {
+        self.mode != Mode::Human
     }
 
     pub fn stream(&self, stream: &str, text: &str) {
-        emit(&json!({ "type": "output", "stream": stream, "text": text }));
+        match self.mode {
+            Mode::Machine => notify(
+                "echo",
+                json!({ "text": format!("{text}
+") }),
+            ),
+            _ => emit(&json!({ "type": "output", "stream": stream, "text": text })),
+        }
     }
 
     pub fn confirm(&self, question: &str, default: bool) -> bool {
@@ -147,7 +205,8 @@ impl Output {
     }
 
     pub fn progress(&self, task: &str) -> Progress<'_> {
-        let live = !self.json && self.threshold <= Level::Info && io::stderr().is_terminal();
+        let live =
+            self.mode == Mode::Human && self.threshold <= Level::Info && io::stderr().is_terminal();
         Progress {
             out: self,
             task: task.to_owned(),
@@ -176,8 +235,14 @@ impl Progress<'_> {
             return;
         }
         self.step = Some(step);
-        if self.out.json {
+        if self.out.mode == Mode::Json {
             emit(&json!({ "type": "progress", "task": self.task, "done": done, "total": total }));
+        } else if self.out.mode == Mode::Machine {
+            let mut data = json!({ "text": self.task });
+            if let Some(total) = total.filter(|total| *total > 0) {
+                data["pct"] = json!(done.min(total) as f64 / total as f64);
+            }
+            notify("progress", data);
         } else if self.live {
             let amount = match total {
                 Some(total) if total > 0 && total < MEBIBYTE => {
@@ -216,6 +281,17 @@ impl Interaction for Prompter<'_> {
 fn emit(value: &serde_json::Value) {
     let mut stdout = io::stdout().lock();
     writeln!(stdout, "{value}").ok();
+}
+
+fn machine(value: &serde_json::Value) {
+    let mut stdout = io::stdout().lock();
+    writeln!(stdout, "{MACHINE_PREFIX}{value}").ok();
+}
+
+fn notify(method: &str, mut data: serde_json::Value) {
+    data["type"] = json!(format!("notify/{method}"));
+    data["notify_value"] = json!(NOTIFY_VALUE);
+    machine(&data);
 }
 
 pub fn table(headers: &[&str], rows: &[Vec<String>]) -> String {

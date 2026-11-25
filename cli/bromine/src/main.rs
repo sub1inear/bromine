@@ -20,7 +20,7 @@ use std::process::ExitCode;
 use clap::{CommandFactory, FromArgMatches};
 
 use cli::{Cli, ConductorCommand, GlobalArgs, LogLevel};
-use output::{Level, Output};
+use output::{Level, Mode, Output};
 
 fn main() -> ExitCode {
     let mut raw = std::env::args_os().skip(1);
@@ -43,16 +43,21 @@ fn main() -> ExitCode {
         Ok(cli) => cli,
         Err(error) => error.exit(),
     };
-    let out = Output::new(
-        cli.global.json || cli.global.machine_output,
-        threshold(&cli.global),
-    );
+    let out = Output::new(mode(&cli.global), threshold(&cli.global));
     match commands::run(cli.command, options, &out) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             out.error(&format!("{error:#}"));
             ExitCode::FAILURE
         }
+    }
+}
+
+fn mode(global: &GlobalArgs) -> Mode {
+    match (global.json, global.machine_output) {
+        (true, _) => Mode::Json,
+        (false, true) => Mode::Machine,
+        (false, false) => Mode::Human,
     }
 }
 

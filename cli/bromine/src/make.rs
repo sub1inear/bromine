@@ -143,7 +143,7 @@ fn execute(mut command: Command, echo: Echo, out: &Output) -> Result<ExitStatus>
             .status()
             .with_context(spawn_error);
     }
-    if !out.json() {
+    if !out.captures_output() {
         return command.status().with_context(spawn_error);
     }
     let mut child = command
