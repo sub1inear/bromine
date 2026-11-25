@@ -40,6 +40,11 @@
           "default": "",
           "scope": "machine-overridable",
           "markdownDescription": "Path to a `bromine` executable to use instead of the one the extension manages."
+        },
+        "bromine.configureIntelliSense": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Point the C/C++ extension's `C_Cpp.default.compileCommands` at the project's `compile_commands.json`, add new source files to it, and offer a build when it is missing. clangd finds the file without configuration."
         }
       }
     },

@@ -125,6 +125,10 @@ export class Commands {
     );
   }
 
+  buildProject(project: Project): Promise<void> {
+    return this.guard("Build", () => this.build(project));
+  }
+
   private async guard(title: string, action: () => Promise<unknown>): Promise<void> {
     if (this.busy) {
       void vscode.window.showInformationMessage(`Bromine is busy: ${this.busy}`);

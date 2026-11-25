@@ -9,6 +9,7 @@ import { Bootstrap } from "./bootstrap";
 import { BuildOutput } from "./build";
 import { Cli } from "./cli";
 import { Commands } from "./commands";
+import { IntelliSense } from "./intellisense";
 import { PROJECT_FILE, Projects } from "./project";
 import { createTemplatesView } from "./templates";
 import { createViews } from "./views";
@@ -22,10 +23,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const projects = new Projects(context.workspaceState, log);
   const output = new BuildOutput();
   const commands = new Commands(cli, bootstrap, projects, output, log);
+  const intelliSense = new IntelliSense(projects, (project) => commands.buildProject(project), log);
   context.subscriptions.push(
     log,
     projects,
     output,
+    intelliSense,
     vscode.commands.registerCommand("bromine.showOutput", () => {
       log.show();
     }),
@@ -46,6 +49,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   );
 
   await refresh();
+  intelliSense.start();
   void bootstrap.start();
 }
 
