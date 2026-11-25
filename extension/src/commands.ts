@@ -11,7 +11,8 @@ import * as vscode from "vscode";
 import type { Bootstrap } from "./bootstrap";
 import type { BuildOutput } from "./build";
 import type { Cli, CliRecord, RunOutcome } from "./cli";
-import { choosePort } from "./device";
+import { isSlotRef, nodePort } from "./brain";
+import type { Devices } from "./device";
 import type { Project, Projects } from "./project";
 import { isTemplateRef, queryTemplates, type TemplateRef, templateSpec } from "./templates";
 
@@ -29,6 +30,21 @@ const LATEST = "latest";
 const KERNEL = "kernel";
 const INVALID_NAME = /[<>:"/\\|?*]/;
 const RESERVED_NAMES = [".", ".."];
+const DOCTOR_KIND = "doctor";
+const SECTION = "bromine";
+const SAVE_SETTING = "build.saveFiles";
+const TERMINAL_SETTING = "upload.openTerminal";
+const DOCTOR_ICONS: Readonly<Record<string, string>> = {
+  ok: "pass",
+  skipped: "circle-slash",
+  warning: "warning",
+  error: "error",
+};
+
+export interface CommandHooks {
+  readonly deviceChanged: (port?: string) => void;
+  readonly openTerminal: () => Promise<void>;
+}
 
 interface TaskOptions {
   readonly project?: Project;
@@ -86,6 +102,8 @@ export class Commands {
     private readonly bootstrap: Bootstrap,
     private readonly projects: Projects,
     private readonly output: BuildOutput,
+    private readonly devices: Devices,
+    private readonly hooks: CommandHooks,
     private readonly log: vscode.LogOutputChannel,
   ) {}
 
@@ -93,18 +111,25 @@ export class Commands {
     const commands: Readonly<Record<string, (node?: unknown) => Promise<unknown>>> = {
       "bromine.build": () => this.withProject("Build", (project) => this.build(project)),
       "bromine.clean": () => this.withProject("Clean", (project) => this.clean(project)),
-      "bromine.upload": () => this.withProject("Upload", (project) => this.upload(project)),
-      "bromine.buildUpload": () =>
+      "bromine.upload": (node) =>
+        this.withProject("Upload", (project) => this.upload(project, nodePort(node))),
+      "bromine.buildUpload": (node) =>
         this.withProject("Build & Upload", async (project) => {
           if (await this.build(project)) {
-            await this.upload(project);
+            await this.upload(project, nodePort(node));
           }
         }),
-      "bromine.run": () => this.withProject("Run", (project) => this.run(project)),
-      "bromine.stop": () => this.guard("Stop", () => this.stop()),
-      "bromine.capture": () => this.capture(),
-      "bromine.setTeamNumber": () => this.setVariable(TEAM_NUMBER),
-      "bromine.setRobotName": () => this.setVariable(ROBOT_NAME),
+      "bromine.run": (node) =>
+        isSlotRef(node)
+          ? this.guard("Run", () => this.run(node.slot, node.port))
+          : this.withProject("Run", (project) => this.run(project.slot, nodePort(node))),
+      "bromine.stop": (node) => this.guard("Stop", () => this.stop(nodePort(node))),
+      "bromine.removeProgram": (node) =>
+        isSlotRef(node) ? this.removeProgram(node.slot, node.port) : Promise.resolve(),
+      "bromine.capture": (node) => this.capture(nodePort(node)),
+      "bromine.setTeamNumber": (node) => this.setVariable(TEAM_NUMBER, nodePort(node)),
+      "bromine.setRobotName": (node) => this.setVariable(ROBOT_NAME, nodePort(node)),
+      "bromine.doctor": () => this.guard("Check Installation", () => this.doctor()),
       "bromine.infoProject": () => this.info(),
       "bromine.upgradeProject": () =>
         this.withProject("Upgrade Project", (project) => this.upgrade(project)),
@@ -199,7 +224,14 @@ export class Commands {
     return outcome;
   }
 
+  private async port(node: string | undefined): Promise<string[] | undefined> {
+    return node ? [node] : this.devices.choose();
+  }
+
   private async save(project: Project): Promise<void> {
+    if (!vscode.workspace.getConfiguration(SECTION).get<boolean>(SAVE_SETTING, true)) {
+      return;
+    }
     const root = project.root.fsPath + path.sep;
     await Promise.all(
       vscode.workspace.textDocuments
@@ -231,30 +263,34 @@ export class Commands {
     }
   }
 
-  private async upload(project: Project): Promise<void> {
-    const port = await choosePort(this.cli);
+  private async upload(project: Project, node?: string): Promise<void> {
+    const port = await this.port(node);
     if (!port) {
       return;
     }
     const args = ["upload", project.root.fsPath, ...port];
     if (await this.task(`Uploading ${project.name}`, args, { project })) {
       done(`Uploaded ${project.name}`);
+      this.hooks.deviceChanged(port[0]);
+      if (vscode.workspace.getConfiguration(SECTION).get<boolean>(TERMINAL_SETTING, false)) {
+        void this.hooks.openTerminal();
+      }
     }
   }
 
-  private async run(project: Project): Promise<void> {
-    const port = await choosePort(this.cli);
+  private async run(slot: number, node?: string): Promise<void> {
+    const port = await this.port(node);
     if (!port) {
       return;
     }
-    const args = ["v5", "run", String(project.slot), ...port];
-    if (await this.task(`Running slot ${String(project.slot)}`, args, { project })) {
-      done(`Running slot ${String(project.slot)}`);
+    const args = ["v5", "run", String(slot), ...port];
+    if (await this.task(`Running slot ${String(slot)}`, args)) {
+      done(`Running slot ${String(slot)}`);
     }
   }
 
-  private async stop(): Promise<void> {
-    const port = await choosePort(this.cli);
+  private async stop(node?: string): Promise<void> {
+    const port = await this.port(node);
     if (!port) {
       return;
     }
@@ -263,7 +299,64 @@ export class Commands {
     }
   }
 
-  private async capture(): Promise<void> {
+  private async removeProgram(slot: number, node: string): Promise<void> {
+    const confirm = "Remove";
+    const choice = await vscode.window.showWarningMessage(
+      `Remove the program in slot ${String(slot)}?`,
+      { modal: true },
+      confirm,
+    );
+    if (choice !== confirm) {
+      return;
+    }
+    await this.guard("Remove Program", async () => {
+      const args = ["v5", "rm-program", String(slot), node];
+      if (await this.task(`Removing slot ${String(slot)}`, args)) {
+        done(`Removed slot ${String(slot)}`);
+        this.hooks.deviceChanged(node);
+      }
+    });
+  }
+
+  private async doctor(): Promise<void> {
+    const project = this.projects.active;
+    const args = ["doctor", ...(project ? ["--project", project.root.fsPath] : [])];
+    const outcome = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: "Checking installation" },
+      () => this.cli.run(args),
+    );
+    const rows: unknown = outcome.results.get(DOCTOR_KIND);
+    const items = (Array.isArray(rows) ? (rows as unknown[]) : []).flatMap((row) => {
+      if (typeof row !== "object" || row === null) {
+        return [];
+      }
+      const field = (key: string): string => {
+        const value: unknown = (row as Record<string, unknown>)[key];
+        return typeof value === "string" ? value : "";
+      };
+      const status = field("status");
+      return [
+        {
+          label: field("name"),
+          description: status,
+          detail: field("detail"),
+          iconPath: new vscode.ThemeIcon(DOCTOR_ICONS[status] ?? "info"),
+        },
+      ];
+    });
+    if (items.length === 0) {
+      void vscode.window.showErrorMessage(
+        `Check Installation failed: ${outcome.errors.at(-1) ?? "no report"}`,
+      );
+      return;
+    }
+    await vscode.window.showQuickPick(items, {
+      title: outcome.code === 0 ? "Bromine installation" : "Bromine installation: problems found",
+      matchOnDetail: true,
+    });
+  }
+
+  private async capture(node?: string): Promise<void> {
     const folder =
       this.projects.active?.root ??
       vscode.workspace.workspaceFolders?.[0]?.uri ??
@@ -277,7 +370,7 @@ export class Commands {
       return;
     }
     await this.guard("Capture", async () => {
-      const port = await choosePort(this.cli);
+      const port = await this.port(node);
       if (!port) {
         return;
       }
@@ -288,7 +381,7 @@ export class Commands {
     });
   }
 
-  private async setVariable(variable: Variable): Promise<void> {
+  private async setVariable(variable: Variable, node?: string): Promise<void> {
     const value = await vscode.window.showInputBox({
       title: `Set ${variable.title}`,
       prompt: `Up to ${String(variable.limit)} characters`,
@@ -305,12 +398,13 @@ export class Commands {
       return;
     }
     await this.guard(`Set ${variable.title}`, async () => {
-      const port = await choosePort(this.cli);
+      const port = await this.port(node);
       if (!port) {
         return;
       }
       const args = ["v5", "set-variable", variable.key, END_OF_OPTIONS, value, ...port];
       if (await this.task(`Setting ${variable.title.toLowerCase()}`, args)) {
+        this.hooks.deviceChanged(port[0]);
         void vscode.window.showInformationMessage(`${variable.title} set to ${value}`);
       }
     });

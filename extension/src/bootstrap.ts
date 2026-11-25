@@ -169,6 +169,7 @@ function extract(archive: string, destination: string): Promise<void> {
 
 export class Bootstrap {
   private running: Promise<void> | undefined;
+  private cliStep: Promise<void> | undefined;
 
   constructor(
     private readonly storage: vscode.Uri,
@@ -187,9 +188,14 @@ export class Bootstrap {
     return this.running ?? Promise.resolve();
   }
 
+  cliReady(): Promise<void> {
+    return this.cliStep?.catch(() => undefined) ?? Promise.resolve();
+  }
+
   private async setup(): Promise<void> {
     try {
-      await this.ensureCli();
+      this.cliStep = this.ensureCli();
+      await this.cliStep;
       const version = await this.cli.version();
       if (!version) {
         throw new Error(`${this.cli.executable()} could not be run`);

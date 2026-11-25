@@ -31,6 +31,7 @@ export interface RunOptions {
   readonly cwd?: string;
   readonly token?: vscode.CancellationToken;
   readonly onRecord?: (record: CliRecord) => void;
+  readonly quiet?: boolean;
 }
 
 export interface RunOutcome {
@@ -129,7 +130,7 @@ export class Cli {
   async run(args: readonly string[], options: RunOptions = {}): Promise<RunOutcome> {
     const results = new Map<string, unknown>();
     const errors: string[] = [];
-    const { child, exited } = this.launch(args, options.cwd, false, (record) => {
+    const { child, exited } = this.launch(args, options.cwd, false, options.quiet, (record) => {
       if (record.type === "result") {
         results.set(record.kind, record.data);
       } else if (record.type === "message" && record.level === "error") {
@@ -148,7 +149,7 @@ export class Cli {
 
   session(args: readonly string[], cwd?: string): Session {
     const records = new vscode.EventEmitter<CliRecord>();
-    const { child, exited } = this.launch(args, cwd, true, (record) => {
+    const { child, exited } = this.launch(args, cwd, true, false, (record) => {
       records.fire(record);
     });
     const input = child.stdin;
@@ -181,11 +182,16 @@ export class Cli {
     args: readonly string[],
     cwd: string | undefined,
     input: boolean,
+    quiet: boolean | undefined,
     onRecord: (record: CliRecord) => void,
   ): { child: ChildProcess; exited: Promise<number | null> } {
     const executable = this.executable();
     const argv = [JSON_FLAG, ...args];
-    this.log.info(`${executable} ${argv.join(" ")}`);
+    if (quiet) {
+      this.log.trace(`${executable} ${argv.join(" ")}`);
+    } else {
+      this.log.info(`${executable} ${argv.join(" ")}`);
+    }
     const child = spawn(executable, argv, {
       cwd,
       windowsHide: true,
@@ -199,7 +205,7 @@ export class Cli {
         }
         return;
       }
-      if (record.type === "message") {
+      if (record.type === "message" && !(quiet && record.level !== "error")) {
         this.logMessage(record.level, record.text);
       }
       onRecord(record);

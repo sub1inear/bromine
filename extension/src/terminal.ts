@@ -7,7 +7,7 @@
 import * as vscode from "vscode";
 import type { Bootstrap } from "./bootstrap";
 import type { Cli, CliRecord, Session } from "./cli";
-import { choosePort } from "./device";
+import type { Devices } from "./device";
 import type { Projects } from "./project";
 
 const TERMINAL_NAME = "Brain Terminal";
@@ -168,6 +168,7 @@ export class BrainTerminal implements vscode.Disposable {
     private readonly cli: Cli,
     private readonly bootstrap: Bootstrap,
     private readonly projects: Projects,
+    private readonly devices: Devices,
   ) {}
 
   register(): vscode.Disposable[] {
@@ -185,7 +186,7 @@ export class BrainTerminal implements vscode.Disposable {
     this.current?.terminal.dispose();
   }
 
-  private async open(): Promise<void> {
+  async open(): Promise<void> {
     if (this.current && !this.current.pty.ended) {
       this.current.terminal.show();
       return;
@@ -193,7 +194,7 @@ export class BrainTerminal implements vscode.Disposable {
     this.current?.terminal.dispose();
     this.current = undefined;
     await this.bootstrap.ready();
-    const port = await choosePort(this.cli, USER_PORTS);
+    const port = await this.devices.choose(USER_PORTS);
     if (!port) {
       return;
     }
