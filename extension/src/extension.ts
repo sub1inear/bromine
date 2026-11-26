@@ -21,6 +21,7 @@ import { createViews } from "./views";
 
 const OUTPUT_NAME = "Bromine";
 const WALKTHROUGH = "sublinear.bromine#bromine.start";
+const DOCS_URL = "https://sub1inear.github.io/bromine-os/docs/";
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const log = vscode.window.createOutputChannel(OUTPUT_NAME, { log: true });
@@ -64,6 +65,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand("bromine.setup", () => bootstrap.start()),
     vscode.commands.registerCommand("bromine.welcome", () =>
       vscode.commands.executeCommand("workbench.action.openWalkthrough", WALKTHROUGH, false),
+    ),
+    vscode.commands.registerCommand("bromine.openDocs", () =>
+      vscode.env.openExternal(vscode.Uri.parse(DOCS_URL)),
     ),
     ...commands.register(),
     ...createViews(projects, devices),

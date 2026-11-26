@@ -192,6 +192,11 @@
         "category": "Bromine"
       },
       {
+        "command": "bromine.openDocs",
+        "title": "Open Documentation",
+        "category": "Bromine"
+      },
+      {
         "command": "bromine.removeProgram",
         "title": "Remove Program",
         "category": "Bromine",
@@ -558,6 +563,11 @@
           "command": "bromine.welcome",
           "when": "view == bromine.view",
           "group": "3_help@2"
+        },
+        {
+          "command": "bromine.openDocs",
+          "when": "view == bromine.view",
+          "group": "3_help@3"
         },
         {
           "command": "bromine.terminal",
