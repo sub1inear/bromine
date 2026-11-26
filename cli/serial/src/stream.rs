@@ -42,6 +42,9 @@ impl FrameDecoder {
         let mut records = Vec::new();
         while let Some(end) = self.buffer.iter().position(|&b| b == DELIMITER) {
             let encoded: Vec<u8> = self.buffer.drain(..=end).take(end).collect();
+            if encoded.is_empty() {
+                continue;
+            }
             match cobs_decode(&encoded) {
                 Some(decoded) if decoded.len() >= STREAM_ID => {
                     let payload = decoded[STREAM_ID..].to_vec();
