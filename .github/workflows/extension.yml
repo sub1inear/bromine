@@ -49,7 +49,8 @@ jobs:
 
       - name: Check CLI pin
         if: github.ref_type == 'tag'
-        run: node -e 'process.exit(Object.keys(require("./src/pin.json").sha256).length > 0 ? 0 : 1)'
+        run: |
+          node -e 'process.exit(Object.keys(require("./src/pin.json").sha256).length > 0 ? 0 : 1)'
 
       - name: Package
         run: npm run vsix
