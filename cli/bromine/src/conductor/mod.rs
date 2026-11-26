@@ -122,6 +122,10 @@ impl<'a> Conductor<'a> {
         if !conductor.state.imported_pros_cli {
             conductor.import_pros_cli()?;
         }
+        if !conductor.state.added_library_depots {
+            conductor.state.add_library_depots();
+            conductor.save()?;
+        }
         Ok(conductor)
     }
 
@@ -183,6 +187,7 @@ impl<'a> Conductor<'a> {
             imported_pros_cli: true,
             ..State::default()
         };
+        self.state.add_library_depots();
         self.save()
     }
 

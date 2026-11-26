@@ -13,8 +13,8 @@ use bromine_project::Template;
 use serde::{Deserialize, Serialize};
 
 pub const BROMINE_MAINLINE: &str = "bromine-mainline";
-pub const BROMINE_MAINLINE_URL: &str =
-    "https://sub1inear.github.io/bromine-os/depots/bromine-mainline.json";
+const DEPOT_SITE: &str = "https://sub1inear.github.io/bromine-os/depots";
+const LIBRARY_DEPOTS: [&str; 5] = ["lemlib", "ez-template", "robodash", "arms", "okapilib"];
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct State {
@@ -24,17 +24,17 @@ pub struct State {
     pub templates: Vec<Template>,
     #[serde(default)]
     pub imported_pros_cli: bool,
+    #[serde(default)]
+    pub added_library_depots: bool,
 }
 
 impl Default for State {
     fn default() -> Self {
         Self {
-            depots: BTreeMap::from([(
-                BROMINE_MAINLINE.to_owned(),
-                BROMINE_MAINLINE_URL.to_owned(),
-            )]),
+            depots: BTreeMap::from([(BROMINE_MAINLINE.to_owned(), depot_url(BROMINE_MAINLINE))]),
             templates: Vec::new(),
             imported_pros_cli: false,
+            added_library_depots: false,
         }
     }
 }
@@ -65,9 +65,27 @@ impl State {
         fs::write(path, text).with_context(|| format!("writing {}", path.display()))
     }
 
+    pub fn add_library_depots(&mut self) {
+        for name in LIBRARY_DEPOTS {
+            let url = depot_url(name);
+            let present = self
+                .depots
+                .iter()
+                .any(|(n, u)| n.eq_ignore_ascii_case(name) || *u == url);
+            if !present {
+                self.depots.insert(name.to_owned(), url);
+            }
+        }
+        self.added_library_depots = true;
+    }
+
     pub fn register(&mut self, template: Template) {
         let identifier = template.identifier();
         self.templates.retain(|t| t.identifier() != identifier);
         self.templates.push(template);
     }
+}
+
+fn depot_url(name: &str) -> String {
+    format!("{DEPOT_SITE}/{name}.json")
 }
