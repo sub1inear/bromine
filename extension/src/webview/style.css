@@ -139,14 +139,8 @@ a:hover,
     position: sticky;
     top: 0;
     z-index: 1;
-    display: flex;
-    align-items: center;
-    gap: var(--gap);
-    height: 22px;
-    padding: 0 12px;
+    height: 2px;
     overflow: hidden;
-    color: var(--vscode-descriptionForeground);
-    background: var(--vscode-sideBar-background);
 }
 
 .busy.idle {
@@ -229,18 +223,30 @@ a:hover,
     padding: 0 12px 12px 20px;
 }
 
-.card {
-    margin-top: var(--gap);
-    padding: 10px;
-    border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, transparent));
-    border-radius: var(--radius);
-    background: var(--vscode-sideBarSectionHeader-background, transparent);
-}
-
 .card-header {
     display: flex;
     align-items: center;
     gap: 6px;
+    min-height: 26px;
+    margin-top: 4px;
+}
+
+.device + .device {
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, transparent));
+}
+
+.project-picker {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+}
+
+.row-action {
+    display: inline-flex;
+    margin-left: 4px;
+    vertical-align: middle;
 }
 
 .card-title {
@@ -370,15 +376,6 @@ a:hover,
     background: var(--vscode-badge-background);
 }
 
-.tag {
-    margin-left: auto;
-    padding: 0 6px;
-    border-radius: 9px;
-    font-size: 11px;
-    color: var(--vscode-editorWarning-foreground);
-    border: 1px solid var(--vscode-editorWarning-foreground);
-}
-
 .pill {
     display: inline-flex;
     align-items: center;
@@ -398,13 +395,6 @@ a:hover,
     background: var(--vscode-button-hoverBackground);
 }
 
-.links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 10px;
-}
-
 .empty {
     margin: 6px 0;
     color: var(--vscode-descriptionForeground);
@@ -420,10 +410,6 @@ a:hover,
 
 .warning {
     color: var(--vscode-editorWarning-foreground);
-}
-
-.list {
-    margin-top: 4px;
 }
 
 .crash {
@@ -455,11 +441,25 @@ a:hover,
 }
 
 .address {
-    padding: 0 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    border: none;
     border-radius: 3px;
     font-family: var(--vscode-editor-font-family);
     font-size: 0.95em;
+    color: var(--vscode-textLink-foreground);
     background: var(--vscode-textCodeBlock-background);
+    cursor: pointer;
+}
+
+.address:hover {
+    color: var(--vscode-textLink-activeForeground);
+}
+
+.address:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
 }
 
 .catalog-header {
@@ -595,10 +595,6 @@ a:hover,
 
 .catalog-item.open .catalog-description {
     white-space: normal;
-}
-
-.catalog-origin {
-    font-size: 0.9em;
 }
 
 .installed {

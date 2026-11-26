@@ -130,7 +130,7 @@ function update(settings: ProjectSettings): void {
               h(
                 "span",
                 {},
-                `This project runs the ${originLabel(installed.origin) || "PROS"} kernel ${installed.version}. Switch to the Bromine kernel to run Bromine on the brain. Your code stays the same.`,
+                `This project uses the ${originLabel(installed.origin) || "PROS"} kernel ${installed.version}.`,
               ),
             ),
             button(

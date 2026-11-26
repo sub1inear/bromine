@@ -196,7 +196,7 @@ export class IntelliSense implements vscode.Disposable {
       return;
     }
     const choice = await vscode.window.showInformationMessage(
-      `Build ${project.name} to create ${DATABASE_FILE} for code completion and navigation.`,
+      `Build ${project.name} to set up code completion.`,
       BUILD,
     );
     if (choice === BUILD) {

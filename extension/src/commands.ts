@@ -389,7 +389,7 @@ export class Commands implements vscode.Disposable {
       return;
     }
     await vscode.window.showQuickPick(items, {
-      title: outcome.code === 0 ? "Bromine installation" : "Bromine installation: problems found",
+      title: outcome.code === 0 ? "All checks passed" : "Some checks failed",
       matchOnDetail: true,
     });
   }
@@ -752,7 +752,7 @@ export class Commands implements vscode.Disposable {
     });
     if (!replacements.some((template) => template.name === KERNEL)) {
       void vscode.window.showErrorMessage(
-        "Couldn't find the Bromine kernel in any depot or in the downloaded templates. Check the internet connection and refresh the Templates view.",
+        "Couldn't find the Bromine kernel. Check your internet connection and refresh the Templates view.",
       );
       return;
     }
@@ -777,10 +777,7 @@ export class Commands implements vscode.Disposable {
     await this.projects.refresh();
     const upload = "Build & Upload";
     void vscode.window
-      .showInformationMessage(
-        `${project.name} now uses the Bromine kernel. Build and upload it to see the change on the brain.`,
-        upload,
-      )
+      .showInformationMessage(`${project.name} now uses the Bromine kernel.`, upload)
       .then((picked) => {
         if (picked === upload) {
           void vscode.commands.executeCommand("bromine.buildUpload");

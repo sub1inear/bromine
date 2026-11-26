@@ -14,7 +14,6 @@ const STATUS_PRIORITY = 100;
 const PROMPTED_KEY = "bromine.kernelPrompted";
 const NEVER_KEY = "bromine.kernelNeverPrompt";
 const USES_PROS_KERNEL = "bromine.usesProsKernel";
-const WARNING_BACKGROUND = "statusBarItem.warningBackground";
 
 export interface ViewState {
   readonly workspace: vscode.Memento;
@@ -32,7 +31,7 @@ async function promptSwitch(project: Project, commands: Commands, state: ViewSta
   const later = "Later";
   const never = "Don't Ask Again";
   const choice = await vscode.window.showInformationMessage(
-    `${project.name} still runs the PROS kernel${kernel ? ` ${kernel.version}` : ""}. Switch it to the Bromine kernel?`,
+    `${project.name} uses the PROS kernel${kernel ? ` ${kernel.version}` : ""}. Switch it to the Bromine kernel?`,
     change,
     later,
     never,
@@ -73,15 +72,6 @@ export function createViews(
   upload.text = "$(cloud-upload)";
   upload.tooltip = "Build & Upload";
   upload.command = "bromine.buildUpload";
-  const kernel = vscode.window.createStatusBarItem(
-    "bromine.switchKernel",
-    vscode.StatusBarAlignment.Left,
-    STATUS_PRIORITY - 3,
-  );
-  kernel.name = "Bromine Kernel";
-  kernel.text = "$(arrow-swap) Use Bromine Kernel";
-  kernel.command = "bromine.switchKernel";
-  kernel.backgroundColor = new vscode.ThemeColor(WARNING_BACKGROUND);
   let watching: vscode.Disposable | undefined;
 
   const updateDevice = (): void => {
@@ -93,7 +83,7 @@ export function createViews(
     const [first] = ports;
     if (!first) {
       device.text = "$(debug-disconnect) No V5";
-      device.tooltip = "No V5 brain or controller connected";
+      device.tooltip = "Nothing connected";
     } else {
       const kind = first.controller ? "Controller" : "Brain";
       device.text = `$(${first.controller ? "game" : "circuit-board"}) ${ports.length > 1 ? `${String(ports.length)} V5s` : `V5 ${kind}`}`;
@@ -109,7 +99,6 @@ export function createViews(
       watching = undefined;
       project.hide();
       upload.hide();
-      kernel.hide();
       void vscode.commands.executeCommand("setContext", USES_PROS_KERNEL, false);
       updateDevice();
       return;
@@ -118,18 +107,14 @@ export function createViews(
     project.text = `$(project) ${active.name}`;
     project.tooltip =
       projects.list.length > 1
-        ? `${active.root.fsPath}\nClick to choose another project`
+        ? `${active.root.fsPath}\nClick to switch projects`
         : active.root.fsPath;
     project.show();
     upload.show();
     const pros = usesProsKernel(active);
     void vscode.commands.executeCommand("setContext", USES_PROS_KERNEL, pros);
     if (pros) {
-      kernel.tooltip = `${active.name} runs the PROS kernel. Click to switch to the Bromine kernel.`;
-      kernel.show();
       void promptSwitch(active, commands, state);
-    } else {
-      kernel.hide();
     }
     updateDevice();
   };
@@ -138,7 +123,7 @@ export function createViews(
   return [
     projects.onDidChange(update),
     devices.onDidChange(updateDevice),
-    vscode.Disposable.from(project, device, upload, kernel),
+    vscode.Disposable.from(project, device, upload),
     new vscode.Disposable(() => {
       watching?.dispose();
     }),

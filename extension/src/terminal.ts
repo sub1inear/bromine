@@ -92,8 +92,8 @@ class BrainPty implements vscode.Pseudoterminal {
       this.write(render(record));
     });
     session.exited.then(
-      (code) => {
-        this.finish(code === 0 || this.stopping ? "" : `Exited with code ${String(code)}`);
+      () => {
+        this.finish("");
       },
       (error: unknown) => {
         this.finish(error instanceof Error ? error.message : String(error));
@@ -158,7 +158,7 @@ class BrainPty implements vscode.Pseudoterminal {
     clearTimeout(this.kill);
     this.ended = true;
     const reason = detail ? `${RED}${detail}${RESET}\n` : "";
-    this.write(`\n${reason}${DIM}Terminal closed. Press any key to close this panel.${RESET}\n`);
+    this.write(`\n${reason}${DIM}Disconnected. Press any key to close.${RESET}\n`);
   }
 
   private write(text: string): void {
@@ -202,6 +202,12 @@ export class BrainTerminal implements vscode.Disposable {
     this.current?.terminal.dispose();
     this.current = undefined;
     await this.bootstrap.ready();
+    if ((await this.devices.ports(USER_PORTS)).length === 0) {
+      void vscode.window.showWarningMessage(
+        "No V5 connected. Plug in a brain or controller with USB, then open the terminal again.",
+      );
+      return;
+    }
     const port = await this.devices.choose(USER_PORTS);
     if (!port) {
       return;

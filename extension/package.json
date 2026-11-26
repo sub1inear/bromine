@@ -1,7 +1,7 @@
 {
   "name": "bromine",
   "displayName": "Bromine",
-  "description": "Build, upload and manage PROS projects for the VEX V5 with Bromine OS",
+  "description": "Build PROS projects with Bromine OS and upload them to a VEX V5",
   "version": "0.0.1",
   "publisher": "sublinear",
   "repository": {
@@ -107,7 +107,7 @@
       },
       {
         "command": "bromine.terminal",
-        "title": "Brain Terminal",
+        "title": "Open Brain Terminal",
         "category": "Bromine",
         "icon": "$(terminal)"
       },
@@ -295,7 +295,7 @@
           {
             "id": "buildUpload",
             "title": "Build and upload",
-            "description": "Plug in a V5 brain or controller with a USB cable, then build and upload from the Bromine sidebar, the status bar or the editor title bar.\n[Build & Upload](command:bromine.buildUpload)",
+            "description": "Plug in a brain or controller with USB, then click Build & Upload in the Bromine sidebar.\n[Build & Upload](command:bromine.buildUpload)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
@@ -308,7 +308,7 @@
           {
             "id": "terminal",
             "title": "Open the brain terminal",
-            "description": "See what your program prints, and type input to it.\n[Brain Terminal](command:bromine.terminal)",
+            "description": "See what your program prints, and type input to it.\n[Open Brain Terminal](command:bromine.terminal)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
@@ -320,7 +320,7 @@
           {
             "id": "devices",
             "title": "Manage the brain",
-            "description": "The Brain section of the sidebar lists the programs on the brain. Run or remove them, take a screenshot, or set the team number from there.\n[Open the Sidebar](command:bromine.dashboard.focus)",
+            "description": "The V5 section of the sidebar lists the programs on the brain. You can run or remove them, take a screenshot and set the team number there.\n[Open the Sidebar](command:bromine.dashboard.focus)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
@@ -332,7 +332,7 @@
           {
             "id": "crashes",
             "title": "Find where a program crashed",
-            "description": "When a program crashes, the brain terminal prints a report with addresses. Click an address in the terminal or in the Crashes section of the sidebar to open the source line.\n[Go to Address](command:bromine.symbolize)",
+            "description": "When a program crashes, the brain terminal prints the addresses where it happened. Click one, in the terminal or in the sidebar, to open that line of code.\n[Go to Address](command:bromine.symbolize)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
@@ -459,76 +459,26 @@
       ],
       "editor/title": [
         {
-          "command": "bromine.switchKernel",
-          "when": "bromine.usesProsKernel && resourceFilename == project.pros",
-          "group": "navigation@0"
-        },
-        {
           "command": "bromine.buildUpload",
           "when": "bromine.hasProject",
           "group": "navigation@1"
-        },
-        {
-          "command": "bromine.run",
-          "when": "bromine.hasProject",
-          "group": "navigation@2"
-        },
-        {
-          "command": "bromine.stop",
-          "when": "bromine.hasProject",
-          "group": "navigation@3"
         }
       ],
       "view/title": [
         {
-          "command": "bromine.buildUpload",
-          "when": "view == bromine.dashboard && bromine.hasProject",
-          "group": "navigation@1"
-        },
-        {
-          "command": "bromine.selectProject",
-          "when": "view == bromine.dashboard && bromine.hasManyProjects",
-          "group": "navigation@2"
-        },
-        {
           "command": "bromine.newProject",
           "when": "view == bromine.dashboard",
-          "group": "navigation@3"
-        },
-        {
-          "command": "bromine.switchKernel",
-          "when": "view == bromine.dashboard && bromine.usesProsKernel",
-          "group": "0_kernel@1"
-        },
-        {
-          "command": "bromine.projectSettings",
-          "when": "view == bromine.dashboard && bromine.hasProject",
-          "group": "1_project@1"
-        },
-        {
-          "command": "bromine.upgradeProject",
-          "when": "view == bromine.dashboard && bromine.hasProject",
-          "group": "1_project@2"
+          "group": "navigation@1"
         },
         {
           "command": "bromine.clean",
           "when": "view == bromine.dashboard && bromine.hasProject",
-          "group": "1_project@3"
+          "group": "1_project@1"
         },
         {
           "command": "bromine.symbolize",
           "when": "view == bromine.dashboard && bromine.hasProject",
-          "group": "1_project@4"
-        },
-        {
-          "command": "bromine.terminal",
-          "when": "view == bromine.dashboard",
-          "group": "2_brain@1"
-        },
-        {
-          "command": "bromine.clearCrashes",
-          "when": "view == bromine.dashboard",
-          "group": "2_brain@2"
+          "group": "1_project@2"
         },
         {
           "command": "bromine.doctor",

@@ -12,7 +12,7 @@ import {
   KERNEL,
   originLabel,
 } from "../protocol";
-import { button, h, icon, iconButton, listen, run, save, saved } from "./dom";
+import { button, h, icon, listen, run, save, saved } from "./dom";
 
 type Filter = "all" | "installed" | "updates";
 
@@ -104,7 +104,7 @@ function action(entry: CatalogEntry, state: CatalogState): HTMLElement | null {
       () => {
         run("bromine.switchKernel");
       },
-      { primary: true, class: "small", title: "Switch to the Bromine kernel" },
+      { primary: true, class: "small", title: "Switch to Bromine Kernel" },
     );
   }
   if (hasUpdate(entry)) {
@@ -136,19 +136,12 @@ function details(entry: CatalogEntry, state: CatalogState): HTMLElement {
   return h(
     "div",
     { class: "catalog-details" },
-    entry.installed
-      ? h(
-          "div",
-          { class: "muted" },
-          `Installed: ${entry.installed.version} ${originLabel(entry.installed.origin)}`.trim(),
-        )
-      : null,
     h("div", { class: "version-row" }, select),
     h(
       "div",
       { class: "button-row" },
       button(
-        entry.installed ? "Install This Version" : "Install",
+        "Install",
         "cloud-download",
         () => {
           const version = chosen();
@@ -178,9 +171,6 @@ function details(entry: CatalogEntry, state: CatalogState): HTMLElement {
 function card(entry: CatalogEntry, state: CatalogState): HTMLElement {
   const latest = newest(entry);
   const open = expanded === entry.name;
-  const origins = [...new Set(entry.versions.map((version) => originLabel(version.origin)))].join(
-    ", ",
-  );
   return h(
     "div",
     {
@@ -202,10 +192,9 @@ function card(entry: CatalogEntry, state: CatalogState): HTMLElement {
           "div",
           { class: "catalog-name" },
           h("span", {}, entry.name),
-          latest ? h("span", { class: "muted" }, latest.version) : null,
+          h("span", { class: "muted" }, entry.installed?.version ?? latest?.version ?? ""),
         ),
         entry.description ? h("div", { class: "catalog-description" }, entry.description) : null,
-        h("div", { class: "catalog-origin muted" }, origins),
       ),
       action(entry, state),
     ),
@@ -250,7 +239,7 @@ function render(): void {
       ? h("div", { class: "empty" }, icon("loading", "codicon-modifier-spin"), " Loading templates")
       : null,
     state.error
-      ? h("div", { class: "error" }, icon("warning"), ` Couldn't list templates: ${state.error}`)
+      ? h("div", { class: "error" }, icon("warning"), ` Couldn't load templates: ${state.error}`)
       : null,
     state.project ? null : h("div", { class: "empty" }, "Open a project to install templates."),
   ];
@@ -260,7 +249,7 @@ function render(): void {
       ? h(
           "div",
           { class: "empty" },
-          state.entries.length ? "Nothing matches." : `No ${state.target} templates found.`,
+          state.entries.length ? "No matches" : `No ${state.target} templates found`,
         )
       : null;
   list.replaceChildren(
@@ -277,21 +266,7 @@ search.addEventListener("input", () => {
 });
 
 const root = document.getElementById("root");
-root?.replaceChildren(
-  h(
-    "div",
-    { class: "catalog-header" },
-    search,
-    iconButton("refresh", "Refresh from depots", () => {
-      run("bromine.refreshTemplates");
-    }),
-    iconButton("add", "Add a depot", () => {
-      run("bromine.addDepot");
-    }),
-  ),
-  chips,
-  list,
-);
+root?.replaceChildren(h("div", { class: "catalog-header" }, search), chips, list);
 render();
 
 listen((message) => {

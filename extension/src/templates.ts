@@ -24,7 +24,7 @@ interface Known {
 
 const KNOWN: Readonly<Record<string, Known>> = {
   [KERNEL]: {
-    description: "The PROS API, FreeRTOS and the startup code your program runs on.",
+    description: "The PROS API on FreeRTOS, with the startup code your program needs.",
     homepage: "https://github.com/sub1inear/bromine-os",
   },
   [LIBLVGL]: {
@@ -36,19 +36,19 @@ const KNOWN: Readonly<Record<string, Known>> = {
     homepage: "https://github.com/LemLib/LemLib",
   },
   "EZ-Template": {
-    description: "Drive code, PID tuning and an autonomous selector.",
+    description: "Drive code with PID tuning and an autonomous selector.",
     homepage: "https://github.com/EZ-Robotics/EZ-Template",
   },
   robodash: {
-    description: "Autonomous selector, console and other brain screen tools.",
+    description: "Brain screen tools, such as an autonomous selector and a console.",
     homepage: "https://github.com/unwieldycat/robodash",
   },
   ARMS: {
-    description: "Chassis control with odometry, PID and an autonomous selector.",
+    description: "Chassis control using odometry and PID. Comes with an autonomous selector.",
     homepage: "https://github.com/purduesigbots/ARMS",
   },
   okapilib: {
-    description: "Motion control, chassis models and filters.",
+    description: "Motion control and chassis models, plus signal filters.",
     homepage: "https://github.com/OkapiLib/OkapiLib",
   },
 };
