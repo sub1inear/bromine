@@ -159,9 +159,7 @@ export class Symbolizer implements vscode.Disposable {
     } catch (error) {
       this.tool = undefined;
       this.log.error(`${ADDR2LINE}: ${String(error)}`);
-      this.activity.fail(`Couldn't look up ${hex}`, String(error), () => {
-        this.log.show();
-      });
+      void this.activity.fail(`Couldn't look up ${hex}: ${String(error)}`);
       return;
     }
     const known = frames.filter((frame) => frame.function !== UNKNOWN || frame.file !== UNKNOWN);
@@ -192,8 +190,7 @@ export class Symbolizer implements vscode.Disposable {
     const file = path.resolve(project.root.fsPath, frame.file);
     if (frame.file === UNKNOWN || (await modified(file)) === undefined) {
       this.activity.inform(
-        `${hex} is in ${frame.function}`,
-        `${hex}: ${frame.function} (${path.basename(frame.file)}:${String(frame.line)}), outside the project`,
+        `${hex} is in ${frame.function} (${path.basename(frame.file)}:${String(frame.line)}), outside the project`,
       );
       return;
     }

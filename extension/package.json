@@ -251,11 +251,6 @@
         "title": "Cancel",
         "category": "Bromine",
         "icon": "$(close)"
-      },
-      {
-        "command": "bromine.activity",
-        "title": "Show Activity",
-        "category": "Bromine"
       }
     ],
     "walkthroughs": [
@@ -317,7 +312,7 @@
           {
             "id": "devices",
             "title": "Manage the brain",
-            "description": "The V5 view in the Bromine sidebar lists the programs on the brain. You can run or remove them and take a screenshot there.\n[Open the V5 View](command:bromine.device.focus)",
+            "description": "The Brain view in the Bromine sidebar lists the programs on the brain. You can run or remove them and take a screenshot there.\n[Open the Brain View](command:bromine.device.focus)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
@@ -374,7 +369,7 @@
         {
           "type": "webview",
           "id": "bromine.device",
-          "name": "V5",
+          "name": "Brain",
           "contextualTitle": "Bromine"
         },
         {
@@ -469,10 +464,6 @@
         {
           "command": "bromine.cancel",
           "when": "bromine.busy"
-        },
-        {
-          "command": "bromine.activity",
-          "when": "false"
         }
       ],
       "editor/title": [

@@ -175,10 +175,6 @@ export class Bootstrap {
     private readonly log: vscode.LogOutputChannel,
   ) {}
 
-  private readonly showLog = (): void => {
-    this.log.show();
-  };
-
   start(): Promise<void> {
     this.running ??= this.setup().finally(() => {
       this.running = undefined;
@@ -207,9 +203,10 @@ export class Bootstrap {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.log.error(`Setup failed: ${message}`);
-      this.activity.fail("Bromine setup failed", `${message}. Click to try again.`, () =>
-        this.start(),
-      );
+      void this.activity.fail(`Bromine setup failed: ${message}`, {
+        label: "Try Again",
+        run: () => this.start(),
+      });
     }
   }
 
@@ -228,19 +225,15 @@ export class Bootstrap {
     const directory = path.join(root, release.version);
     const executable = path.join(directory, executableName());
     if (!(await exists(executable))) {
-      await this.activity.run(
-        `Installing bromine ${release.version}`,
-        async (progress) => {
-          await this.install(release, root, directory, (message, fraction) => {
-            progress(
-              fraction === undefined
-                ? message
-                : `${message} ${String(Math.floor(fraction * PERCENT))}%`,
-            );
-          });
-        },
-        this.showLog,
-      );
+      await this.activity.run(`Installing bromine ${release.version}`, async (progress) => {
+        await this.install(release, root, directory, (message, fraction) => {
+          progress(
+            fraction === undefined
+              ? message
+              : `${message} ${String(Math.floor(fraction * PERCENT))}%`,
+          );
+        });
+      });
     }
     this.cli.useManaged(executable);
     await this.removeOtherVersions(root, release.version);
@@ -302,29 +295,25 @@ export class Bootstrap {
     if (complete) {
       return;
     }
-    await this.activity.run(
-      "Installing the toolchain",
-      async (progress, token) => {
-        const onRecord = (record: CliRecord): void => {
-          if (record.type !== "progress") {
-            return;
-          }
-          const percent = record.total
-            ? ` ${String(Math.floor((record.done / record.total) * PERCENT))}%`
-            : "";
-          progress(`${record.task}${percent}`);
-        };
-        try {
-          await this.cli.runChecked(TOOLCHAIN_INSTALL, { token, onRecord });
-        } catch (error) {
-          if (token.isCancellationRequested && error instanceof CliError) {
-            this.log.warn("Toolchain install cancelled");
-            return;
-          }
-          throw error;
+    await this.activity.run("Installing the toolchain", async (progress, token) => {
+      const onRecord = (record: CliRecord): void => {
+        if (record.type !== "progress") {
+          return;
         }
-      },
-      this.showLog,
-    );
+        const percent = record.total
+          ? ` ${String(Math.floor((record.done / record.total) * PERCENT))}%`
+          : "";
+        progress(`${record.task}${percent}`);
+      };
+      try {
+        await this.cli.runChecked(TOOLCHAIN_INSTALL, { token, onRecord });
+      } catch (error) {
+        if (token.isCancellationRequested && error instanceof CliError) {
+          this.log.warn("Toolchain install cancelled");
+          return;
+        }
+        throw error;
+      }
+    });
   }
 }

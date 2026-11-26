@@ -183,10 +183,7 @@ export class Projects implements vscode.Disposable {
   require(): Project | undefined {
     const project = this.active;
     if (!project) {
-      this.activity.inform(
-        "No project open",
-        `Open a folder that has a ${PROJECT_FILE} file first.`,
-      );
+      this.activity.inform(`No project open. Open a folder that has a ${PROJECT_FILE} file first.`);
     }
     return project;
   }

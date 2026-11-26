@@ -119,7 +119,7 @@ export class Devices implements vscode.Disposable {
         description: port.desc,
         iconPath: new vscode.ThemeIcon(port.controller ? "game" : "circuit-board"),
       })),
-      { title: "Select V5", placeHolder: "Several V5 devices are connected" },
+      { title: "Select a device", placeHolder: "Several devices are connected" },
     );
     return picked ? [picked.label] : undefined;
   }

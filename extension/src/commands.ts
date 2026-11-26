@@ -95,6 +95,10 @@ function progressMessage(title: string, record: CliRecord & { type: "progress" }
   return `${task} ${String(percent)}%`;
 }
 
+function plural(count: number, noun: string): string {
+  return `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 function parseUrl(text: string): URL | undefined {
   try {
     return new URL(text.trim());
@@ -223,42 +227,47 @@ export class Commands implements vscode.Disposable {
     args: readonly string[],
     options: TaskOptions = {},
   ): Promise<RunOutcome | undefined> {
-    const show = (): void => {
-      if (options.build) {
-        this.output.show();
-      } else {
-        this.log.show();
-      }
-    };
-    const outcome = await this.activity.run(
-      title,
-      async (report, token) => {
-        const onRecord = (record: CliRecord): void => {
-          if (record.type === "progress") {
-            report(progressMessage(title, record));
-          } else if (record.type === "output") {
-            if (options.build) {
-              this.output.line(record.text);
-            } else {
-              this.log.info(record.text);
-            }
+    const outcome = await this.activity.run(title, async (report, token) => {
+      const onRecord = (record: CliRecord): void => {
+        if (record.type === "progress") {
+          report(progressMessage(title, record));
+        } else if (record.type === "output") {
+          if (options.build) {
+            this.output.line(record.text);
+          } else {
+            this.log.info(record.text);
           }
-        };
-        const run = await this.cli.run(args, {
-          ...(options.project ? { cwd: options.project.root.fsPath } : {}),
-          token,
-          onRecord,
-        });
-        return token.isCancellationRequested ? undefined : run;
-      },
-      show,
-    );
+        }
+      };
+      const run = await this.cli.run(args, {
+        ...(options.project ? { cwd: options.project.root.fsPath } : {}),
+        token,
+        onRecord,
+      });
+      return token.isCancellationRequested ? undefined : run;
+    });
     if (!outcome) {
       return undefined;
     }
     if (outcome.code !== 0) {
+      const failed = `${this.busy ?? title} failed`;
+      const errors = options.build ? this.output.errors() : 0;
+      if (errors > 0) {
+        this.activity.note(`${failed}: ${plural(errors, "error")}`);
+        return undefined;
+      }
       const detail = outcome.errors.at(-1) ?? `exited with code ${String(outcome.code)}`;
-      this.activity.fail(`${this.busy ?? title} failed`, detail, show);
+      void this.activity.fail(
+        `${failed}: ${detail}`,
+        options.build
+          ? {
+              label: "Show Output",
+              run: () => {
+                this.output.show();
+              },
+            }
+          : undefined,
+      );
       return undefined;
     }
     return outcome;
@@ -361,12 +370,8 @@ export class Commands implements vscode.Disposable {
   private async doctor(): Promise<void> {
     const project = this.projects.active;
     const args = ["doctor", ...(project ? ["--project", project.root.fsPath] : [])];
-    const outcome = await this.activity.run(
-      "Checking installation",
-      (_report, token) => this.cli.run(args, { token }),
-      () => {
-        this.log.show();
-      },
+    const outcome = await this.activity.run("Checking installation", (_report, token) =>
+      this.cli.run(args, { token }),
     );
     const rows: unknown = outcome.results.get(DOCTOR_KIND);
     const items = (Array.isArray(rows) ? (rows as unknown[]) : []).flatMap((row) => {
@@ -388,9 +393,7 @@ export class Commands implements vscode.Disposable {
       ];
     });
     if (items.length === 0) {
-      this.activity.fail("Check Installation failed", outcome.errors.at(-1) ?? "no report", () => {
-        this.log.show();
-      });
+      void this.activity.fail(`Check Installation failed: ${outcome.errors.at(-1) ?? "no report"}`);
       return;
     }
     await vscode.window.showQuickPick(items, {
@@ -733,9 +736,8 @@ export class Commands implements vscode.Disposable {
       return found ? [found] : [];
     });
     if (!replacements.some((template) => template.name === KERNEL)) {
-      this.activity.fail(
-        "Couldn't find the Bromine kernel",
-        "Check your internet connection and refresh the Templates view.",
+      void this.activity.fail(
+        "Couldn't find the Bromine kernel. Check your internet connection and refresh the Templates view.",
       );
       return;
     }

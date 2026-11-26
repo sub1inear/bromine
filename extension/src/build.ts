@@ -71,6 +71,16 @@ export class BuildOutput implements vscode.Disposable {
     this.publish(uri);
   }
 
+  errors(): number {
+    let count = 0;
+    for (const diagnostics of this.files.values()) {
+      count += diagnostics.filter(
+        (diagnostic) => diagnostic.severity === vscode.DiagnosticSeverity.Error,
+      ).length;
+    }
+    return count;
+  }
+
   show(): void {
     this.channel.show(true);
   }

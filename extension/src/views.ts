@@ -25,7 +25,7 @@ export function createViews(projects: Projects, devices: Devices): vscode.Dispos
     vscode.StatusBarAlignment.Left,
     STATUS_PRIORITY - 1,
   );
-  device.name = "Bromine V5";
+  device.name = "Bromine Brain";
   device.command = "bromine.device.focus";
   const upload = vscode.window.createStatusBarItem(
     "bromine.buildUpload",
@@ -46,11 +46,11 @@ export function createViews(projects: Projects, devices: Devices): vscode.Dispos
     }
     const [first] = ports;
     if (!first) {
-      device.text = "$(debug-disconnect) No V5";
+      device.text = "$(debug-disconnect) No brain";
       device.tooltip = "Nothing connected";
     } else {
       const kind = first.controller ? "Controller" : "Brain";
-      device.text = `$(${first.controller ? "game" : "circuit-board"}) ${ports.length > 1 ? `${String(ports.length)} V5s` : `V5 ${kind}`}`;
+      device.text = `$(${first.controller ? "game" : "circuit-board"}) ${ports.length > 1 ? `${String(ports.length)} devices` : kind}`;
       device.tooltip = ports.map((port) => `${port.desc} (${port.device})`).join("\n");
     }
     device.show();
