@@ -40,6 +40,9 @@ const BIN: &str = "bin";
 const QUIRK_MASK: i64 = 0xff;
 const STAMP_FORMAT: &str = "%Y-%m-%d-%H%M%S";
 const INI: &str = "ini";
+const LIBRARY_LABEL: &str = "Uploading library";
+const BIN_LABEL: &str = "Uploading program";
+const INI_LABEL: &str = "Uploading program details";
 
 pub const ICONS: [(&str, &str); 10] = [
     ("pros", "USER902x.bmp"),
@@ -141,7 +144,6 @@ fn write_program(device: &mut Device, program: Program, report: &mut dyn Reporte
         after: AfterUpload::DoNothing,
         timestamp,
     };
-    let ini_label = format!("Uploading {ini_name}");
 
     let data = match compress {
         true => gzip(&program.data),
@@ -159,27 +161,24 @@ fn write_program(device: &mut Device, program: Program, report: &mut dyn Reporte
         after: program.after,
         timestamp,
     };
-    let bin_label = match &program.file_name {
-        Some(file) => format!("Uploading {bin_name} ({file})"),
-        None => format!("Uploading {bin_name}"),
-    };
+    report.debug(&format!("Writing {ini_name} and {bin_name}"));
 
     match program.order {
         WriteOrder::StopThenIni => {
             device.load("", Vendor::User, false)?;
             device.write_file(&ini_request, &mut |done, total| {
-                report.progress(&ini_label, done, total)
+                report.progress(INI_LABEL, done, total)
             })?;
             device.write_file(&bin_request, &mut |done, total| {
-                report.progress(&bin_label, done, total)
+                report.progress(BIN_LABEL, done, total)
             })?;
         }
         WriteOrder::BinThenIni => {
             device.write_file(&bin_request, &mut |done, total| {
-                report.progress(&bin_label, done, total)
+                report.progress(BIN_LABEL, done, total)
             })?;
             device.write_file(&ini_request, &mut |done, total| {
-                report.progress(&ini_label, done, total)
+                report.progress(INI_LABEL, done, total)
             })?;
         }
     }
@@ -217,6 +216,7 @@ fn upload_library(
         ));
     }
     ensure_library_space(device, &name, Vendor::Pros, report)?;
+    report.debug(&format!("Writing library {name}"));
     device.write_file(
         &WriteRequest {
             name: &name,
@@ -229,7 +229,7 @@ fn upload_library(
             after: AfterUpload::DoNothing,
             timestamp: j2000_now(),
         },
-        &mut |done, total| report.progress(&format!("Uploading {name}"), done, total),
+        &mut |done, total| report.progress(LIBRARY_LABEL, done, total),
     )?;
     Ok(name)
 }
