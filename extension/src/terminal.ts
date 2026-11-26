@@ -7,6 +7,7 @@
 import * as vscode from "vscode";
 import type { Bootstrap } from "./bootstrap";
 import type { Cli, CliRecord, Session } from "./cli";
+import type { CrashLog } from "./crashes";
 import type { Devices } from "./device";
 import type { Projects } from "./project";
 
@@ -76,12 +77,18 @@ class BrainPty implements vscode.Pseudoterminal {
   private disposed = false;
   ended = false;
 
-  constructor(private readonly start: () => Session) {}
+  constructor(
+    private readonly start: () => Session,
+    private readonly crashes: CrashLog,
+  ) {}
 
   open(): void {
     const session = this.start();
     this.session = session;
     session.onRecord((record) => {
+      if (record.type === "output") {
+        this.crashes.feed(record.text);
+      }
       this.write(render(record));
     });
     session.exited.then(
@@ -169,6 +176,7 @@ export class BrainTerminal implements vscode.Disposable {
     private readonly bootstrap: Bootstrap,
     private readonly projects: Projects,
     private readonly devices: Devices,
+    private readonly crashes: CrashLog,
   ) {}
 
   register(): vscode.Disposable[] {
@@ -199,7 +207,7 @@ export class BrainTerminal implements vscode.Disposable {
       return;
     }
     const cwd = this.projects.active?.root.fsPath;
-    const pty = new BrainPty(() => this.cli.session(["terminal", ...port], cwd));
+    const pty = new BrainPty(() => this.cli.session(["terminal", ...port], cwd), this.crashes);
     const terminal = vscode.window.createTerminal({
       name: TERMINAL_NAME,
       pty,

@@ -6,16 +6,19 @@
 
 import * as vscode from "vscode";
 import { Bootstrap } from "./bootstrap";
-import { BrainView } from "./brain";
+import { BrainInfo } from "./brain";
 import { BuildOutput } from "./build";
 import { Cli } from "./cli";
 import { Commands } from "./commands";
+import { CrashLog } from "./crashes";
+import { Dashboard } from "./dashboard";
 import { Devices } from "./device";
 import { IntelliSense } from "./intellisense";
 import { PROJECT_FILE, Projects } from "./project";
+import { ProjectEditor } from "./projectEditor";
 import { Symbolizer } from "./symbolize";
 import { Tasks } from "./tasks";
-import { createTemplatesView } from "./templates";
+import { Catalog } from "./templates";
 import { BrainTerminal } from "./terminal";
 import { createViews } from "./views";
 
@@ -31,8 +34,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const projects = new Projects(context.workspaceState, log);
   const devices = new Devices(cli, () => bootstrap.cliReady());
   const output = new BuildOutput();
-  const brain = new BrainView(cli, devices);
-  const terminal = new BrainTerminal(cli, bootstrap, projects, devices);
+  const brain = new BrainInfo(cli, devices);
+  const crashes = new CrashLog(context.workspaceState, projects);
+  const terminal = new BrainTerminal(cli, bootstrap, projects, devices, crashes);
   const commands = new Commands(
     cli,
     bootstrap,
@@ -54,6 +58,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     devices,
     output,
     brain,
+    crashes,
+    commands,
     intelliSense,
     terminal,
     new Symbolizer(cli, bootstrap, projects, log),
@@ -70,8 +76,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       vscode.env.openExternal(vscode.Uri.parse(DOCS_URL)),
     ),
     ...commands.register(),
-    ...createViews(projects, devices),
-    ...createTemplatesView(cli, bootstrap, projects),
+    ...createViews(projects, devices, commands, {
+      workspace: context.workspaceState,
+      global: context.globalState,
+    }),
+    new Dashboard(
+      context.extensionUri,
+      cli,
+      bootstrap,
+      projects,
+      devices,
+      brain,
+      crashes,
+      commands,
+    ),
+    new Catalog(context.extensionUri, cli, bootstrap, projects),
+    new ProjectEditor(context.extensionUri, projects),
   );
 
   const refresh = (): Promise<void> => projects.refresh();

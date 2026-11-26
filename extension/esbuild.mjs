@@ -4,6 +4,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
+import * as fs from "node:fs";
 import * as esbuild from "esbuild";
 
 const production = process.argv.includes("--production");
@@ -27,24 +28,56 @@ const problemMatcher = {
   },
 };
 
-const context = await esbuild.context({
-  entryPoints: ["src/extension.ts"],
-  bundle: true,
-  format: "cjs",
-  minify: production,
-  sourcemap: !production,
-  sourcesContent: false,
-  platform: "node",
-  target: "node18",
-  outfile: "dist/extension.js",
-  external: ["vscode"],
-  logLevel: "silent",
-  plugins: [problemMatcher],
-});
+const CODICONS = "node_modules/@vscode/codicons";
+const CODICON_FILES = [
+  ["dist/codicon.css", "codicon.css"],
+  ["dist/codicon.ttf", "codicon.ttf"],
+  ["LICENSE", "LICENSE"],
+];
+
+fs.mkdirSync("dist/codicons", { recursive: true });
+for (const [from, to] of CODICON_FILES) {
+  fs.copyFileSync(`${CODICONS}/${from}`, `dist/codicons/${to}`);
+}
+
+const contexts = await Promise.all([
+  esbuild.context({
+    entryPoints: ["src/extension.ts"],
+    bundle: true,
+    format: "cjs",
+    minify: production,
+    sourcemap: !production,
+    sourcesContent: false,
+    platform: "node",
+    target: "node18",
+    outfile: "dist/extension.js",
+    external: ["vscode"],
+    logLevel: "silent",
+    plugins: [problemMatcher],
+  }),
+  esbuild.context({
+    entryPoints: [
+      "src/webview/dashboard.ts",
+      "src/webview/catalog.ts",
+      "src/webview/settings.ts",
+      "src/webview/style.css",
+    ],
+    bundle: true,
+    format: "iife",
+    minify: production,
+    sourcemap: !production,
+    sourcesContent: false,
+    platform: "browser",
+    target: "es2022",
+    outdir: "dist/webview",
+    logLevel: "silent",
+    plugins: [problemMatcher],
+  }),
+]);
 
 if (watch) {
-  await context.watch();
+  await Promise.all(contexts.map((context) => context.watch()));
 } else {
-  await context.rebuild();
-  await context.dispose();
+  await Promise.all(contexts.map((context) => context.rebuild()));
+  await Promise.all(contexts.map((context) => context.dispose()));
 }

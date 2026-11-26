@@ -54,7 +54,7 @@
         "bromine.configureIntelliSense": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Point the C/C++ extension's `C_Cpp.default.compileCommands` at the project's `compile_commands.json`, add new source files to it, and offer a build when it is missing. clangd finds the file without configuration."
+          "markdownDescription": "Set the C/C++ extension's `C_Cpp.default.compileCommands` to the project's `compile_commands.json`, add new source files to it, and offer to build when it's missing. clangd finds the file on its own."
         },
         "bromine.build.saveFiles": {
           "type": "boolean",
@@ -219,29 +219,58 @@
         "title": "Check Installation",
         "category": "Bromine",
         "icon": "$(checklist)"
-      }
-    ],
-    "viewsWelcome": [
-      {
-        "view": "bromine.view",
-        "contents": "No PROS project is open. Create one, or open a folder that contains a project.pros file.\n[New Project](command:bromine.newProject)\n[Open Folder](command:vscode.openFolder)\nA brain can be used without a project.\n[Brain Terminal](command:bromine.terminal)\n[Get Started](command:bromine.welcome)",
-        "when": "!bromine.hasProject"
       },
       {
-        "view": "bromine.devices",
-        "contents": "No V5 brain or controller is connected. Connect one over USB; it appears here on its own.\n[Brain Terminal](command:bromine.terminal)\n[Check Installation](command:bromine.doctor)"
+        "command": "bromine.switchKernel",
+        "title": "Switch to Bromine Kernel",
+        "category": "Bromine",
+        "icon": "$(arrow-swap)"
+      },
+      {
+        "command": "bromine.projectSettings",
+        "title": "Project Settings",
+        "category": "Bromine",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "bromine.checkUpgrades",
+        "title": "Check for Template Updates",
+        "category": "Bromine",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "bromine.addDepot",
+        "title": "Add Depot",
+        "category": "Bromine",
+        "icon": "$(add)"
+      },
+      {
+        "command": "bromine.clearCrashes",
+        "title": "Clear Crashes",
+        "category": "Bromine",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "bromine.revealAddress",
+        "title": "Open Address",
+        "category": "Bromine"
+      },
+      {
+        "command": "bromine.openFolder",
+        "title": "Open Folder",
+        "category": "Bromine"
       }
     ],
     "walkthroughs": [
       {
         "id": "bromine.start",
-        "title": "Get Started with Bromine",
-        "description": "Create, build and upload PROS projects for the VEX V5. The Bromine CLI and the Arm toolchain install themselves on first use.",
+        "title": "Get started with Bromine",
+        "description": "Build PROS projects and upload them to a V5. The extension downloads the Bromine CLI and the Arm toolchain the first time it needs them.",
         "steps": [
           {
             "id": "newProject",
             "title": "Create a project",
-            "description": "Bromine projects are PROS projects: the same project.pros, templates and API. Existing projects open as they are.\n[New Project](command:bromine.newProject)",
+            "description": "Bromine uses the PROS project format, so the projects you already have open without changes.\n[New Project](command:bromine.newProject)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
@@ -252,9 +281,21 @@
             ]
           },
           {
+            "id": "switchKernel",
+            "title": "Move a PROS project to Bromine",
+            "description": "A project made with PROS keeps running the PROS kernel until you switch it. Switching replaces the kernel files in firmware/ and include/pros/. Your code stays the same.\n[Switch to Bromine Kernel](command:bromine.switchKernel)",
+            "media": {
+              "image": "assets/icon.png",
+              "altText": "Bromine"
+            },
+            "completionEvents": [
+              "onCommand:bromine.switchKernel"
+            ]
+          },
+          {
             "id": "buildUpload",
             "title": "Build and upload",
-            "description": "Connect a V5 brain or controller over USB, then build and upload from the status bar, the editor title or the Bromine view.\n[Build & Upload](command:bromine.buildUpload)",
+            "description": "Plug in a V5 brain or controller with a USB cable, then build and upload from the Bromine sidebar, the status bar or the editor title bar.\n[Build & Upload](command:bromine.buildUpload)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
@@ -267,7 +308,7 @@
           {
             "id": "terminal",
             "title": "Open the brain terminal",
-            "description": "See what the program prints and send it input.\n[Brain Terminal](command:bromine.terminal)",
+            "description": "See what your program prints, and type input to it.\n[Brain Terminal](command:bromine.terminal)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
@@ -278,32 +319,33 @@
           },
           {
             "id": "devices",
-            "title": "Manage your brain",
-            "description": "The Devices view lists connected brains and controllers with their programs. Run or remove a slot, take a screenshot, or set the team number from there.\n[Show Devices](command:bromine.devices.focus)",
+            "title": "Manage the brain",
+            "description": "The Brain section of the sidebar lists the programs on the brain. Run or remove them, take a screenshot, or set the team number from there.\n[Open the Sidebar](command:bromine.dashboard.focus)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
             },
             "completionEvents": [
-              "onView:bromine.devices"
+              "onView:bromine.dashboard"
             ]
           },
           {
             "id": "crashes",
             "title": "Find where a program crashed",
-            "description": "Addresses in a fault report are links in the brain terminal: click one to open the source line. Go to Address looks one up by hand.\n[Go to Address](command:bromine.symbolize)",
+            "description": "When a program crashes, the brain terminal prints a report with addresses. Click an address in the terminal or in the Crashes section of the sidebar to open the source line.\n[Go to Address](command:bromine.symbolize)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
             },
             "completionEvents": [
-              "onCommand:bromine.symbolize"
+              "onCommand:bromine.symbolize",
+              "onCommand:bromine.revealAddress"
             ]
           },
           {
             "id": "templates",
-            "title": "Add templates",
-            "description": "Install and upgrade the kernel and libraries from the Templates view.\n[Show Templates](command:bromine.templates.focus)",
+            "title": "Add libraries",
+            "description": "Search the Templates view for libraries such as LemLib or EZ-Template and install them into the project.\n[Browse Templates](command:bromine.templates.focus)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
@@ -327,20 +369,16 @@
     "views": {
       "bromine": [
         {
-          "id": "bromine.view",
-          "name": "Project",
+          "type": "webview",
+          "id": "bromine.dashboard",
+          "name": "Overview",
           "contextualTitle": "Bromine"
         },
         {
-          "id": "bromine.devices",
-          "name": "Devices",
-          "contextualTitle": "Bromine"
-        },
-        {
+          "type": "webview",
           "id": "bromine.templates",
           "name": "Templates",
-          "contextualTitle": "Bromine",
-          "visibility": "collapsed"
+          "contextualTitle": "Bromine"
         }
       ]
     },
@@ -397,101 +435,34 @@
         {
           "command": "bromine.symbolize",
           "when": "bromine.hasProject"
-        }
-      ],
-      "view/item/context": [
-        {
-          "command": "bromine.installTemplate",
-          "when": "view == bromine.templates && bromine.hasProject && viewItem =~ /^template(Version)?$/",
-          "group": "inline"
         },
         {
-          "command": "bromine.uninstallTemplate",
-          "when": "view == bromine.templates && viewItem == template.installed",
-          "group": "inline"
+          "command": "bromine.switchKernel",
+          "when": "bromine.usesProsKernel"
         },
         {
-          "command": "bromine.uninstallTemplate",
-          "when": "view == bromine.view && viewItem == projectTemplate",
-          "group": "inline"
+          "command": "bromine.projectSettings",
+          "when": "bromine.hasProject"
         },
         {
-          "command": "bromine.run",
-          "when": "view == bromine.devices && viewItem == program",
-          "group": "inline@1"
+          "command": "bromine.checkUpgrades",
+          "when": "bromine.hasProject"
         },
         {
-          "command": "bromine.removeProgram",
-          "when": "view == bromine.devices && viewItem == program",
-          "group": "inline@2"
+          "command": "bromine.revealAddress",
+          "when": "false"
         },
         {
-          "command": "bromine.run",
-          "when": "view == bromine.devices && viewItem == program",
-          "group": "1_program@1"
-        },
-        {
-          "command": "bromine.removeProgram",
-          "when": "view == bromine.devices && viewItem == program",
-          "group": "1_program@2"
-        },
-        {
-          "command": "bromine.capture",
-          "when": "view == bromine.devices && viewItem == device",
-          "group": "inline@1"
-        },
-        {
-          "command": "bromine.stop",
-          "when": "view == bromine.devices && viewItem == device",
-          "group": "inline@2"
-        },
-        {
-          "command": "bromine.upload",
-          "when": "view == bromine.devices && viewItem == device && bromine.hasProject",
-          "group": "1_program@1"
-        },
-        {
-          "command": "bromine.stop",
-          "when": "view == bromine.devices && viewItem == device",
-          "group": "1_program@2"
-        },
-        {
-          "command": "bromine.capture",
-          "when": "view == bromine.devices && viewItem == device",
-          "group": "2_brain@1"
-        },
-        {
-          "command": "bromine.setTeamNumber",
-          "when": "view == bromine.devices && viewItem == device",
-          "group": "2_brain@2"
-        },
-        {
-          "command": "bromine.setRobotName",
-          "when": "view == bromine.devices && viewItem == device",
-          "group": "2_brain@3"
-        },
-        {
-          "command": "bromine.refreshDevices",
-          "when": "view == bromine.devices && viewItem == device",
-          "group": "3_view@1"
-        },
-        {
-          "command": "bromine.buildUpload",
-          "when": "view == bromine.view && viewItem == project",
-          "group": "inline@1"
-        },
-        {
-          "command": "bromine.infoProject",
-          "when": "view == bromine.view && viewItem == project",
-          "group": "1_project@1"
-        },
-        {
-          "command": "bromine.upgradeProject",
-          "when": "view == bromine.view && viewItem == project",
-          "group": "1_project@2"
+          "command": "bromine.openFolder",
+          "when": "false"
         }
       ],
       "editor/title": [
+        {
+          "command": "bromine.switchKernel",
+          "when": "bromine.usesProsKernel && resourceFilename == project.pros",
+          "group": "navigation@0"
+        },
         {
           "command": "bromine.buildUpload",
           "when": "bromine.hasProject",
@@ -511,83 +482,83 @@
       "view/title": [
         {
           "command": "bromine.buildUpload",
-          "when": "view == bromine.view && bromine.hasProject",
+          "when": "view == bromine.dashboard && bromine.hasProject",
           "group": "navigation@1"
         },
         {
-          "command": "bromine.build",
-          "when": "view == bromine.view && bromine.hasProject",
+          "command": "bromine.selectProject",
+          "when": "view == bromine.dashboard && bromine.hasManyProjects",
           "group": "navigation@2"
         },
         {
-          "command": "bromine.selectProject",
-          "when": "view == bromine.view && bromine.hasManyProjects",
+          "command": "bromine.newProject",
+          "when": "view == bromine.dashboard",
           "group": "navigation@3"
         },
         {
-          "command": "bromine.newProject",
-          "when": "view == bromine.view",
-          "group": "navigation@4"
+          "command": "bromine.switchKernel",
+          "when": "view == bromine.dashboard && bromine.usesProsKernel",
+          "group": "0_kernel@1"
         },
         {
-          "command": "bromine.upload",
-          "when": "view == bromine.view && bromine.hasProject",
-          "group": "1_build@1"
-        },
-        {
-          "command": "bromine.clean",
-          "when": "view == bromine.view && bromine.hasProject",
-          "group": "1_build@2"
+          "command": "bromine.projectSettings",
+          "when": "view == bromine.dashboard && bromine.hasProject",
+          "group": "1_project@1"
         },
         {
           "command": "bromine.upgradeProject",
-          "when": "view == bromine.view && bromine.hasProject",
-          "group": "2_project@1"
+          "when": "view == bromine.dashboard && bromine.hasProject",
+          "group": "1_project@2"
         },
         {
-          "command": "bromine.installTemplate",
-          "when": "view == bromine.view && bromine.hasProject",
-          "group": "2_project@2"
+          "command": "bromine.clean",
+          "when": "view == bromine.dashboard && bromine.hasProject",
+          "group": "1_project@3"
         },
         {
           "command": "bromine.symbolize",
-          "when": "view == bromine.view && bromine.hasProject",
-          "group": "2_project@3"
+          "when": "view == bromine.dashboard && bromine.hasProject",
+          "group": "1_project@4"
+        },
+        {
+          "command": "bromine.terminal",
+          "when": "view == bromine.dashboard",
+          "group": "2_brain@1"
+        },
+        {
+          "command": "bromine.clearCrashes",
+          "when": "view == bromine.dashboard",
+          "group": "2_brain@2"
         },
         {
           "command": "bromine.doctor",
-          "when": "view == bromine.view",
+          "when": "view == bromine.dashboard",
           "group": "3_help@1"
         },
         {
           "command": "bromine.welcome",
-          "when": "view == bromine.view",
+          "when": "view == bromine.dashboard",
           "group": "3_help@2"
         },
         {
           "command": "bromine.openDocs",
-          "when": "view == bromine.view",
+          "when": "view == bromine.dashboard",
           "group": "3_help@3"
         },
         {
-          "command": "bromine.terminal",
-          "when": "view == bromine.devices",
+          "command": "bromine.refreshTemplates",
+          "when": "view == bromine.templates",
           "group": "navigation@1"
         },
         {
-          "command": "bromine.refreshDevices",
-          "when": "view == bromine.devices",
+          "command": "bromine.addDepot",
+          "when": "view == bromine.templates",
           "group": "navigation@2"
         },
         {
           "command": "bromine.resetConductor",
           "when": "view == bromine.templates",
           "group": "1_conductor@1"
-        },
-        {
-          "command": "bromine.refreshTemplates",
-          "when": "view == bromine.templates",
-          "group": "navigation"
         }
       ]
     },
@@ -654,6 +625,18 @@
           "message": 5
         }
       }
+    ],
+    "customEditors": [
+      {
+        "viewType": "bromine.projectEditor",
+        "displayName": "Bromine Project Settings",
+        "selector": [
+          {
+            "filenamePattern": "project.pros"
+          }
+        ],
+        "priority": "default"
+      }
     ]
   },
   "scripts": {
@@ -661,7 +644,7 @@
     "compile": "npm run check-types && npm run lint && node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
     "package": "npm run check-types && npm run lint && node esbuild.mjs --production",
-    "check-types": "tsc --noEmit",
+    "check-types": "tsc --noEmit && tsc --noEmit -p src/webview",
     "lint": "eslint src",
     "format": "prettier --write src esbuild.mjs eslint.config.mjs pin-cli.mjs",
     "pin-cli": "node pin-cli.mjs",
@@ -673,6 +656,7 @@
     "@eslint/js": "^10.0.1",
     "@types/node": "18.x",
     "@types/vscode": "~1.82.0",
+    "@vscode/codicons": "0.0.46-24",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "eslint": "^10.15.0",

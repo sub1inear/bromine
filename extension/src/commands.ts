@@ -13,8 +13,18 @@ import type { BuildOutput } from "./build";
 import type { Cli, CliRecord, RunOutcome } from "./cli";
 import { isSlotRef, nodePort } from "./brain";
 import type { Devices } from "./device";
-import type { Project, Projects } from "./project";
-import { isTemplateRef, queryTemplates, type TemplateRef, templateSpec } from "./templates";
+import type { Project, Projects, Template } from "./project";
+import { BROMINE_ORIGIN, isBromine, KERNEL, LIBLVGL } from "./protocol";
+import {
+  isTemplateRef,
+  parseUpgrades,
+  PROJECT_REPORT,
+  queryTemplates,
+  templateArgs,
+  type TemplateRef,
+  type TemplateRow,
+  templateSpec,
+} from "./templates";
 
 const SHOW_OUTPUT = "Show Output";
 const STATUS_TIMEOUT = 5000;
@@ -22,12 +32,12 @@ const PERCENT = 100;
 const CAPTURE_FILE = "capture.png";
 const TEAM_NUMBER_LIMIT = 7;
 const ROBOT_NAME_LIMIT = 16;
-const PROJECT_REPORT = "project-report";
 const END_OF_OPTIONS = "--";
 const DEFAULT_TARGET = "v5";
 const TARGETS = [DEFAULT_TARGET, "cortex"];
 const LATEST = "latest";
-const KERNEL = "kernel";
+const SWITCHED_TEMPLATES = [KERNEL, LIBLVGL];
+const DEPOT_EXTENSION = ".json";
 const INVALID_NAME = /[<>:"/\\|?*]/;
 const RESERVED_NAMES = [".", ".."];
 const DOCTOR_KIND = "doctor";
@@ -60,42 +70,54 @@ interface Variable {
 const TEAM_NUMBER: Variable = { key: "teamnumber", title: "Team Number", limit: TEAM_NUMBER_LIMIT };
 const ROBOT_NAME: Variable = { key: "robotname", title: "Robot Name", limit: ROBOT_NAME_LIMIT };
 
-interface Upgrade {
-  readonly name: string;
-  readonly version: string;
+function progressMessage(title: string, record: CliRecord & { type: "progress" }): string {
+  const verb = title.split(" ", 1)[0] ?? "";
+  let task = record.task;
+  if (verb && task.startsWith(`${verb} `)) {
+    const rest = task.slice(verb.length + 1);
+    task = rest.charAt(0).toUpperCase() + rest.slice(1);
+  }
+  if (!record.total) {
+    return task;
+  }
+  const percent = Math.min(PERCENT, Math.floor((record.done / record.total) * PERCENT));
+  return `${task} ${String(percent)}%`;
 }
 
-function upgrades(data: unknown): Upgrade[] {
-  if (typeof data !== "object" || data === null || !("project" in data)) {
-    return [];
+function parseUrl(text: string): URL | undefined {
+  try {
+    return new URL(text.trim());
+  } catch {
+    return undefined;
   }
-  const project: unknown = data.project;
-  if (typeof project !== "object" || project === null || !("templates" in project)) {
-    return [];
-  }
-  const templates: unknown = project.templates;
-  if (!Array.isArray(templates)) {
-    return [];
-  }
-  return templates.flatMap((template: unknown): Upgrade[] => {
-    if (typeof template !== "object" || template === null) {
-      return [];
-    }
-    const name = "name" in template ? template.name : undefined;
-    const versions = "upgrades" in template ? template.upgrades : undefined;
-    const newest: unknown = Array.isArray(versions) ? versions[0] : undefined;
-    return typeof name === "string" && typeof newest === "string"
-      ? [{ name, version: newest }]
-      : [];
-  });
+}
+
+function rowTemplate(row: TemplateRow): Template {
+  return { name: row.name, version: row.version, origin: row.location };
+}
+
+function newestBromine(rows: readonly TemplateRow[], name: string): Template | undefined {
+  const found = rows.map(rowTemplate).filter((row) => row.name === name && isBromine(row));
+  return found.find((row) => row.origin === BROMINE_ORIGIN) ?? found[0];
+}
+
+function switchable(template: Template): boolean {
+  return SWITCHED_TEMPLATES.includes(template.name) && !isBromine(template);
+}
+
+export function usesProsKernel(project: Project): boolean {
+  const kernel = project.templates.find((template) => template.name === KERNEL);
+  return kernel !== undefined && !isBromine(kernel);
 }
 
 function done(message: string): void {
   vscode.window.setStatusBarMessage(`$(check) ${message}`, STATUS_TIMEOUT);
 }
 
-export class Commands {
+export class Commands implements vscode.Disposable {
   private busy: string | undefined;
+  private readonly busyChanged = new vscode.EventEmitter<void>();
+  readonly onDidChangeBusy = this.busyChanged.event;
 
   constructor(
     private readonly cli: Cli,
@@ -106,6 +128,14 @@ export class Commands {
     private readonly hooks: CommandHooks,
     private readonly log: vscode.LogOutputChannel,
   ) {}
+
+  get current(): string | undefined {
+    return this.busy;
+  }
+
+  dispose(): void {
+    this.busyChanged.dispose();
+  }
 
   register(): vscode.Disposable[] {
     const commands: Readonly<Record<string, (node?: unknown) => Promise<unknown>>> = {
@@ -143,7 +173,12 @@ export class Commands {
         this.withProject("Uninstall Template", (project) =>
           this.uninstall(project, isTemplateRef(node) ? node : undefined),
         ),
-      "bromine.selectProject": () => this.projects.select(),
+      "bromine.selectProject": (node) =>
+        typeof node === "string" ? this.projects.activate(node) : this.projects.select(),
+      "bromine.switchKernel": () =>
+        this.withProject("Switch to Bromine kernel", (project) => this.switchKernel(project)),
+      "bromine.addDepot": () => this.addDepot(),
+      "bromine.openFolder": async () => vscode.commands.executeCommand("vscode.openFolder"),
     };
     return Object.entries(commands).map(([id, handler]) =>
       vscode.commands.registerCommand(id, handler),
@@ -154,17 +189,23 @@ export class Commands {
     return this.guard("Build", () => this.build(project));
   }
 
+  switchProject(project: Project): Promise<void> {
+    return this.guard("Switch to Bromine kernel", () => this.switchKernel(project));
+  }
+
   private async guard(title: string, action: () => Promise<unknown>): Promise<void> {
     if (this.busy) {
-      void vscode.window.showInformationMessage(`Bromine is busy: ${this.busy}`);
+      void vscode.window.showInformationMessage(`Wait for ${this.busy} to finish first.`);
       return;
     }
     this.busy = title;
+    this.busyChanged.fire();
     try {
       await this.bootstrap.ready();
       await action();
     } finally {
       this.busy = undefined;
+      this.busyChanged.fire();
     }
   }
 
@@ -183,10 +224,7 @@ export class Commands {
       async (progress, token) => {
         const onRecord = (record: CliRecord): void => {
           if (record.type === "progress") {
-            const fraction = record.total ? record.done / record.total : undefined;
-            const percent =
-              fraction === undefined ? "" : ` (${String(Math.floor(fraction * PERCENT))}%)`;
-            progress.report({ message: `${record.task}${percent}` });
+            progress.report({ message: progressMessage(title, record) });
           } else if (record.type === "output") {
             if (options.build) {
               this.output.line(record.text);
@@ -433,7 +471,7 @@ export class Commands {
     if (!report) {
       return;
     }
-    const available = upgrades(report.results.get(PROJECT_REPORT));
+    const available = parseUpgrades(report.results.get(PROJECT_REPORT));
     if (available.length === 0) {
       void vscode.window.showInformationMessage(`${project.name} is up to date`);
       return;
@@ -458,6 +496,39 @@ export class Commands {
     }
   }
 
+  private async addDepot(): Promise<void> {
+    const url = await vscode.window.showInputBox({
+      title: "Add Depot",
+      prompt: "Depot URL",
+      placeHolder: "https://example.com/depot.json",
+      ignoreFocusOut: true,
+      validateInput: (text) =>
+        parseUrl(text) ? undefined : "Enter a full URL, starting with https://",
+    });
+    if (!url) {
+      return;
+    }
+    const suggested = path.basename(parseUrl(url)?.pathname ?? "", DEPOT_EXTENSION);
+    const name = (
+      await vscode.window.showInputBox({
+        title: "Add Depot",
+        prompt: "Depot name",
+        value: suggested,
+        ignoreFocusOut: true,
+        validateInput: (text) => (text.trim() ? undefined : "Enter a name"),
+      })
+    )?.trim();
+    if (!name) {
+      return;
+    }
+    await this.guard("Add Depot", async () => {
+      if (await this.task(`Adding ${name}`, ["conductor", "add-depot", name, url.trim()])) {
+        done(`Added depot ${name}`);
+        await vscode.commands.executeCommand("bromine.refreshTemplates");
+      }
+    });
+  }
+
   private async resetConductor(): Promise<void> {
     const confirm = "Reset";
     const choice = await vscode.window.showWarningMessage(
@@ -465,7 +536,7 @@ export class Commands {
       {
         modal: true,
         detail:
-          "This removes every depot and cached template; new projects need an internet connection afterwards.",
+          "This deletes every depot and downloaded template. Creating a project afterwards needs an internet connection.",
       },
       confirm,
     );
@@ -482,7 +553,7 @@ export class Commands {
   private async newProject(): Promise<void> {
     const workspace = vscode.workspace.workspaceFolders?.[0]?.uri;
     const folders = await vscode.window.showOpenDialog({
-      title: "Select a directory to create the project in",
+      title: "Choose where to create the project",
       openLabel: "Select Folder",
       canSelectFolders: true,
       canSelectFiles: false,
@@ -495,7 +566,7 @@ export class Commands {
     }
     const entered = await vscode.window.showInputBox({
       title: "New Project",
-      prompt: "Enter a name for the project",
+      prompt: "Project name",
       placeHolder: "my-project",
       ignoreFocusOut: true,
       validateInput: (text) => {
@@ -507,7 +578,7 @@ export class Commands {
           return "Not a valid folder name";
         }
         return fs.existsSync(path.join(parent.fsPath, trimmed))
-          ? `${trimmed} already exists in this directory`
+          ? `${trimmed} already exists here`
           : undefined;
       },
     });
@@ -516,7 +587,7 @@ export class Commands {
       return;
     }
     const target = await vscode.window.showQuickPick(TARGETS, {
-      title: "Select the target device",
+      title: "Target",
       placeHolder: DEFAULT_TARGET,
       ignoreFocusOut: true,
     });
@@ -559,15 +630,22 @@ export class Commands {
 
   private async pickKernel(target: string): Promise<string | undefined> {
     const rows = await this.fetchTemplates(target, KERNEL);
-    const versions = new Set(rows.filter((row) => row.name === KERNEL).map((row) => row.version));
+    const versions = [
+      ...new Set(
+        rows
+          .filter((row) => row.name === KERNEL && isBromine(rowTemplate(row)))
+          .map((row) => row.version),
+      ),
+    ];
+    const [newest] = versions;
     const picked = await vscode.window.showQuickPick(
       [
-        { label: LATEST, description: "Recommended" },
-        ...[...versions].map((version) => ({ label: version })),
+        { label: LATEST, description: newest ?? "", version: newest ?? LATEST },
+        ...versions.map((version) => ({ label: version, description: "", version })),
       ],
-      { title: "Select Project Version", placeHolder: LATEST, ignoreFocusOut: true },
+      { title: "Bromine kernel version", placeHolder: LATEST, ignoreFocusOut: true },
     );
-    return picked?.label;
+    return picked?.version;
   }
 
   private async install(project: Project, chosen: TemplateRef | undefined): Promise<void> {
@@ -576,7 +654,13 @@ export class Commands {
       return;
     }
     const spec = templateSpec(template);
-    const args = ["conductor", "apply", "--project", project.root.fsPath, spec];
+    const args = [
+      "conductor",
+      "apply",
+      "--project",
+      project.root.fsPath,
+      ...templateArgs(template),
+    ];
     if (await this.task(`Installing ${spec}`, args, { project })) {
       await this.projects.refresh();
       done(`Installed ${spec} in ${project.name}`);
@@ -601,7 +685,7 @@ export class Commands {
           label: row.name,
           description: row.version,
           detail: detail.filter(Boolean).join(", "),
-          template: { name: row.name, version: row.version },
+          template: { name: row.name, version: row.version, origin: row.location },
         };
       }),
       { title: `Install Template in ${project.name}`, matchOnDetail: true },
@@ -627,7 +711,7 @@ export class Commands {
       {
         modal: true,
         ...(template.name === KERNEL
-          ? { detail: "The project cannot be built without a kernel." }
+          ? { detail: "The project won't build without a kernel." }
           : {}),
       },
       confirm,
@@ -640,5 +724,67 @@ export class Commands {
       await this.projects.refresh();
       done(`Uninstalled ${template.name} from ${project.name}`);
     }
+  }
+
+  private async switchKernel(project: Project): Promise<void> {
+    const targets = project.templates.filter(switchable);
+    if (!targets.some((template) => template.name === KERNEL)) {
+      void vscode.window.showInformationMessage(`${project.name} already uses the Bromine kernel.`);
+      return;
+    }
+    const names = targets.map((template) => template.name).join(" and ");
+    const confirm = "Switch";
+    const choice = await vscode.window.showWarningMessage(
+      `Switch ${project.name} to the Bromine kernel?`,
+      {
+        modal: true,
+        detail: `Bromine replaces the ${names} files in firmware/ and include/pros/. Your code in src/ does not change. To go back, install the PROS kernel from the Templates view.`,
+      },
+      confirm,
+    );
+    if (choice !== confirm) {
+      return;
+    }
+    const rows = await this.fetchTemplates(project.target);
+    const replacements = targets.flatMap((template) => {
+      const found = newestBromine(rows, template.name);
+      return found ? [found] : [];
+    });
+    if (!replacements.some((template) => template.name === KERNEL)) {
+      void vscode.window.showErrorMessage(
+        "Couldn't find the Bromine kernel in any depot or in the downloaded templates. Check the internet connection and refresh the Templates view.",
+      );
+      return;
+    }
+    for (const template of replacements) {
+      const args = [
+        "conductor",
+        "apply",
+        "--project",
+        project.root.fsPath,
+        "--force-apply",
+        ...templateArgs({
+          name: template.name,
+          version: template.version,
+          ...(template.origin ? { origin: template.origin } : {}),
+        }),
+      ];
+      if (!(await this.task(`Switching ${template.name}`, args, { project }))) {
+        await this.projects.refresh();
+        return;
+      }
+    }
+    await this.projects.refresh();
+    const upload = "Build & Upload";
+    void vscode.window
+      .showInformationMessage(
+        `${project.name} now uses the Bromine kernel. Build and upload it to see the change on the brain.`,
+        upload,
+      )
+      .then((picked) => {
+        if (picked === upload) {
+          void vscode.commands.executeCommand("bromine.buildUpload");
+        }
+      });
   }
 }

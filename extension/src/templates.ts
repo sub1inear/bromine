@@ -8,12 +8,50 @@ import * as vscode from "vscode";
 import type { Bootstrap } from "./bootstrap";
 import type { Cli } from "./cli";
 import type { Projects } from "./project";
+import { type CatalogEntry, type CatalogState, isBromine, KERNEL, LIBLVGL } from "./protocol";
+import { isMessage, post, runCommand, webviewHtml, webviewOptions } from "./webview";
 
 const VIEW_ID = "bromine.templates";
 const QUERY_KIND = "template-query";
+export const PROJECT_REPORT = "project-report";
 const DEFAULT_TARGET = "v5";
-const KERNEL = "kernel";
-const LOCAL_ORIGIN = "local";
+const ORIGIN_OPTION = "origin";
+
+interface Known {
+  readonly description: string;
+  readonly homepage: string;
+}
+
+const KNOWN: Readonly<Record<string, Known>> = {
+  [KERNEL]: {
+    description: "The PROS API, FreeRTOS and the startup code your program runs on.",
+    homepage: "https://github.com/sub1inear/bromine-os",
+  },
+  [LIBLVGL]: {
+    description: "LVGL graphics for the brain screen. LLEMU and screen code need it.",
+    homepage: "https://github.com/sub1inear/bromine-os",
+  },
+  LemLib: {
+    description: "Odometry, PID, motion profiling and path following.",
+    homepage: "https://github.com/LemLib/LemLib",
+  },
+  "EZ-Template": {
+    description: "Drive code, PID tuning and an autonomous selector.",
+    homepage: "https://github.com/EZ-Robotics/EZ-Template",
+  },
+  robodash: {
+    description: "Autonomous selector, console and other brain screen tools.",
+    homepage: "https://github.com/unwieldycat/robodash",
+  },
+  ARMS: {
+    description: "Chassis control with odometry, PID and an autonomous selector.",
+    homepage: "https://github.com/purduesigbots/ARMS",
+  },
+  okapilib: {
+    description: "Motion control, chassis models and filters.",
+    homepage: "https://github.com/OkapiLib/OkapiLib",
+  },
+};
 
 export interface TemplateRow {
   readonly name: string;
@@ -26,6 +64,7 @@ export interface TemplateRow {
 export interface TemplateRef {
   readonly name: string;
   readonly version?: string;
+  readonly origin?: string;
 }
 
 export interface QueryOptions {
@@ -34,45 +73,68 @@ export interface QueryOptions {
   readonly token?: vscode.CancellationToken;
 }
 
-function field(value: object, key: string): unknown {
-  return key in value ? (value as Record<string, unknown>)[key] : undefined;
+export interface Upgrade {
+  readonly name: string;
+  readonly version: string;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 function templateRow(value: unknown): TemplateRow[] {
-  if (typeof value !== "object" || value === null) {
+  if (!isObject(value)) {
     return [];
   }
-  const name = field(value, "name");
-  const version = field(value, "version");
+  const { name, version, location, target } = value;
   if (typeof name !== "string" || typeof version !== "string") {
     return [];
   }
-  const location = field(value, "location");
-  const target = field(value, "target");
   return [
     {
       name,
       version,
       location: typeof location === "string" ? location : "",
       target: typeof target === "string" ? target : "",
-      local: field(value, "local") === true,
+      local: value.local === true,
     },
   ];
 }
 
 export function isTemplateRef(value: unknown): value is TemplateRef {
-  if (typeof value !== "object" || value === null) {
+  if (!isObject(value)) {
     return false;
   }
-  const version = field(value, "version");
-  return (
-    typeof field(value, "name") === "string" &&
-    (version === undefined || typeof version === "string")
-  );
+  const optional = (key: string): boolean =>
+    value[key] === undefined || typeof value[key] === "string";
+  return typeof value.name === "string" && optional("version") && optional("origin");
 }
 
 export function templateSpec(template: TemplateRef): string {
   return template.version ? `${template.name}@${template.version}` : template.name;
+}
+
+export function templateArgs(template: TemplateRef): string[] {
+  const spec = templateSpec(template);
+  return template.origin ? [spec, `--${ORIGIN_OPTION}=${template.origin}`] : [spec];
+}
+
+export function parseUpgrades(data: unknown): Upgrade[] {
+  const project = isObject(data) ? data.project : undefined;
+  const templates = isObject(project) ? project.templates : undefined;
+  if (!Array.isArray(templates)) {
+    return [];
+  }
+  return templates.flatMap((template: unknown): Upgrade[] => {
+    if (!isObject(template)) {
+      return [];
+    }
+    const { name, upgrades } = template;
+    const newest: unknown = Array.isArray(upgrades) ? upgrades[0] : undefined;
+    return typeof name === "string" && typeof newest === "string"
+      ? [{ name, version: newest }]
+      : [];
+  });
 }
 
 export async function queryTemplates(
@@ -93,128 +155,116 @@ export async function queryTemplates(
   return Array.isArray(data) ? data.flatMap(templateRow) : [];
 }
 
-type Node =
-  | { readonly kind: "template"; readonly name: string; readonly rows: readonly TemplateRow[] }
-  | {
-      readonly kind: "version";
-      readonly name: string;
-      readonly version: string;
-      readonly row: TemplateRow;
-    };
+function compareNames(a: string, b: string): number {
+  const rank = (name: string): number => [KERNEL, LIBLVGL].indexOf(name) >>> 0;
+  return rank(a) - rank(b) || a.localeCompare(b, undefined, { sensitivity: "base" });
+}
 
-class Tree implements vscode.TreeDataProvider<Node> {
-  private readonly changed = new vscode.EventEmitter<undefined>();
-  readonly onDidChangeTreeData = this.changed.event;
-  private rows: Promise<readonly TemplateRow[]> | undefined;
+export class Catalog implements vscode.WebviewViewProvider, vscode.Disposable {
+  private view: vscode.WebviewView | undefined;
+  private rows: readonly TemplateRow[] = [];
+  private loading = false;
+  private error: string | undefined;
   private target = "";
-  private force = false;
-  view: vscode.TreeView<Node> | undefined;
+  private readonly disposables: vscode.Disposable[] = [];
 
   constructor(
+    private readonly extension: vscode.Uri,
     private readonly cli: Cli,
     private readonly bootstrap: Bootstrap,
     private readonly projects: Projects,
-  ) {}
-
-  update(refresh: boolean): void {
-    const target = this.projects.active?.target ?? DEFAULT_TARGET;
-    if (refresh || target !== this.target) {
-      this.rows = undefined;
-      this.force = refresh;
-    }
-    this.changed.fire(undefined);
+  ) {
+    this.disposables.push(
+      vscode.window.registerWebviewViewProvider(VIEW_ID, this),
+      projects.onDidChange(() => {
+        const target = projects.active?.target ?? DEFAULT_TARGET;
+        if (target !== this.target) {
+          void this.load(false);
+        } else {
+          this.send();
+        }
+      }),
+      vscode.commands.registerCommand("bromine.refreshTemplates", () => this.load(true)),
+    );
   }
 
-  async getChildren(node?: Node): Promise<Node[]> {
-    if (node) {
-      return node.kind === "template"
-        ? node.rows.map((row) => ({ kind: "version", name: node.name, version: row.version, row }))
-        : [];
-    }
-    const rows = await this.load();
-    const names = [...new Set(rows.map((row) => row.name))].sort((a, b) => {
-      if (a === KERNEL || b === KERNEL) {
-        return a === KERNEL ? -1 : b === KERNEL ? 1 : 0;
-      }
-      return a.localeCompare(b, undefined, { sensitivity: "base" });
+  resolveWebviewView(view: vscode.WebviewView): void {
+    this.view = view;
+    view.webview.options = webviewOptions(this.extension);
+    view.webview.html = webviewHtml(view.webview, this.extension, "catalog");
+    view.onDidDispose(() => {
+      this.view = undefined;
     });
-    return names.map((name) => ({
-      kind: "template",
-      name,
-      rows: rows.filter((row) => row.name === name),
-    }));
+    view.webview.onDidReceiveMessage((message: unknown) => {
+      if (!isMessage(message)) {
+        return;
+      }
+      if (message.type === "ready") {
+        if (this.rows.length === 0 && !this.loading) {
+          void this.load(false);
+        }
+        this.send();
+      } else {
+        runCommand(message);
+      }
+    });
   }
 
-  getTreeItem(node: Node): vscode.TreeItem {
-    const installed = this.projects.active?.templates.find((t) => t.name === node.name);
-    if (node.kind === "template") {
-      const item = new vscode.TreeItem(node.name, vscode.TreeItemCollapsibleState.Collapsed);
-      const newest = node.rows[0]?.version ?? "";
-      item.description = installed ? `${installed.version} installed` : newest;
-      item.tooltip = node.rows[0]?.location ?? "";
-      item.iconPath = new vscode.ThemeIcon(installed ? "pass-filled" : "package");
-      item.contextValue = installed ? "template.installed" : "template";
-      return item;
+  dispose(): void {
+    for (const disposable of this.disposables) {
+      disposable.dispose();
     }
-    const { row } = node;
-    const item = new vscode.TreeItem(row.version);
-    const current = installed?.version === row.version;
-    const origin = row.location === LOCAL_ORIGIN ? "" : row.location;
-    item.description = [origin, row.local ? "cached" : "", current ? "installed" : ""]
-      .filter(Boolean)
-      .join(", ");
-    item.iconPath = new vscode.ThemeIcon(current ? "check" : row.local ? "archive" : "cloud");
-    item.contextValue = current ? "templateVersion.installed" : "templateVersion";
-    return item;
   }
 
-  private load(): Promise<readonly TemplateRow[]> {
-    if (this.rows) {
-      return this.rows;
-    }
-    const refresh = this.force;
-    this.force = false;
-    this.setMessage(undefined);
+  private async load(refresh: boolean): Promise<void> {
     this.target = this.projects.active?.target ?? DEFAULT_TARGET;
     const target = this.target;
-    const rows = (async (): Promise<readonly TemplateRow[]> => {
-      try {
-        await this.bootstrap.ready();
-        const found = await queryTemplates(this.cli, target, { refresh });
-        this.setMessage(found.length ? undefined : `No ${target} templates found`);
-        return found;
-      } catch (error) {
-        this.setMessage(`Could not list templates: ${String(error)}`);
-        this.rows = undefined;
-        return [];
+    this.loading = true;
+    this.error = undefined;
+    this.send();
+    try {
+      await this.bootstrap.ready();
+      const rows = await queryTemplates(this.cli, target, { refresh });
+      if (target === this.target) {
+        this.rows = rows;
       }
-    })();
-    this.rows = rows;
-    return rows;
-  }
-
-  private setMessage(message: string | undefined): void {
-    if (this.view) {
-      this.view.message = message ?? "";
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : String(error);
+    } finally {
+      this.loading = false;
+      this.send();
     }
   }
-}
 
-export function createTemplatesView(
-  cli: Cli,
-  bootstrap: Bootstrap,
-  projects: Projects,
-): vscode.Disposable[] {
-  const tree = new Tree(cli, bootstrap, projects);
-  const view = vscode.window.createTreeView(VIEW_ID, { treeDataProvider: tree });
-  tree.view = view;
-  return [
-    view,
-    projects.onDidChange(() => {
-      tree.update(false);
-    }),
-    vscode.commands.registerCommand("bromine.refreshTemplates", () => {
-      tree.update(true);
-    }),
-  ];
+  private send(): void {
+    if (this.view) {
+      post(this.view.webview, { type: "catalog", state: this.state() });
+    }
+  }
+
+  private state(): CatalogState {
+    const project = this.projects.active;
+    const names = [...new Set(this.rows.map((row) => row.name))].sort(compareNames);
+    const entries = names.map((name): CatalogEntry => {
+      const versions = this.rows
+        .filter((row) => row.name === name)
+        .map((row) => ({ version: row.version, origin: row.location, cached: row.local }))
+        .sort((a, b) => Number(isBromine(b)) - Number(isBromine(a)));
+      const installed = project?.templates.find((template) => template.name === name);
+      const known = KNOWN[name];
+      return {
+        name,
+        versions,
+        ...(known ?? {}),
+        ...(installed ? { installed } : {}),
+      };
+    });
+    return {
+      loading: this.loading,
+      target: this.target || DEFAULT_TARGET,
+      entries,
+      ...(this.error ? { error: this.error } : {}),
+      ...(project ? { project: project.name } : {}),
+    };
+  }
 }

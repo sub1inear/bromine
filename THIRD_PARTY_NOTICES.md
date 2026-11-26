@@ -34,6 +34,16 @@ contains or is derived from the following third-party code:
   Copyright (c) 2021 - 2023 jothepro, MIT licensed. Included unmodified as a
   submodule at [site/docs/doxygen-awesome-css/](site/docs/doxygen-awesome-css/)
   and used as the stylesheet of the documentation site.
+- [pros-vsc](https://github.com/purduesigbots/pros-vsc), Copyright (c) Purdue
+  University ACM SIGBots, licensed under the
+  [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/). The `project.pros`
+  settings editor in [extension/src/](extension/src/) is derived from its
+  project editor.
+- [Codicons](https://github.com/microsoft/vscode-codicons), Copyright (c)
+  Microsoft Corporation. The icon font is licensed under
+  [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)
+  and its code under the MIT license. The extension ships `codicon.css` and
+  `codicon.ttf` unmodified, with their license, in `dist/codicons/`.
 - [vex-sdk](https://github.com/vexide/vex-sdk), Copyright (c) 2025 vexide, MIT
   licensed. The V5 SDK declarations and jump table in [kernel/sdk/](kernel/sdk/)
   are derived from it.

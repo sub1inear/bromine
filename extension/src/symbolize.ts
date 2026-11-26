@@ -93,6 +93,11 @@ export class Symbolizer implements vscode.Disposable {
     this.disposables.push(
       vscode.window.registerTerminalLinkProvider(provider),
       vscode.commands.registerCommand("bromine.symbolize", () => this.prompt()),
+      vscode.commands.registerCommand("bromine.revealAddress", (arg: unknown) => {
+        const text = typeof arg === "string" ? arg : "";
+        const address = Number.parseInt(text, HEX);
+        return inImage(address) ? this.reveal(address) : Promise.resolve();
+      }),
     );
   }
 

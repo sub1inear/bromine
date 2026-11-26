@@ -6,6 +6,7 @@
 
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { AFTER_UPLOAD, type AfterUpload, DEFAULT_AFTER } from "./protocol";
 
 export const PROJECT_FILE = "project.pros";
 const PICKLE_STATE = "py/state";
@@ -20,6 +21,7 @@ const HAS_MANY_PROJECTS = "bromine.hasManyProjects";
 export interface Template {
   readonly name: string;
   readonly version: string;
+  readonly origin: string;
 }
 
 export interface Project {
@@ -27,6 +29,7 @@ export interface Project {
   readonly name: string;
   readonly target: string;
   readonly slot: number;
+  readonly after: AfterUpload;
   readonly templates: readonly Template[];
 }
 
@@ -54,7 +57,12 @@ function readTemplates(value: unknown): Template[] {
   return Object.entries(value)
     .map(([key, entry]) => {
       const fields = unpickle(entry);
-      return { name: text(fields?.name) || key, version: text(fields?.version) };
+      const metadata = unpickle(fields?.metadata);
+      return {
+        name: text(fields?.name) || key,
+        version: text(fields?.version),
+        origin: text(metadata?.origin),
+      };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -69,6 +77,15 @@ function readSlot(value: unknown): number {
     return Number(slot);
   }
   return DEFAULT_SLOT;
+}
+
+function readAfter(value: unknown): AfterUpload {
+  const after = unpickle(value)?.after;
+  return AFTER_UPLOAD.find((option) => option === after) ?? DEFAULT_AFTER;
+}
+
+export function projectFile(project: Project): vscode.Uri {
+  return vscode.Uri.joinPath(project.root, PROJECT_FILE);
 }
 
 export async function readProject(file: vscode.Uri): Promise<Project | undefined> {
@@ -94,6 +111,7 @@ export async function readProject(file: vscode.Uri): Promise<Project | undefined
     name: text(state.project_name) || path.basename(root.fsPath),
     target: text(state.target) || DEFAULT_TARGET,
     slot: readSlot(state.upload_options),
+    after: readAfter(state.upload_options),
     templates: readTemplates(state.templates),
   };
 }
@@ -144,20 +162,27 @@ export class Projects implements vscode.Disposable {
         ...(project === active ? { detail: "Active" } : {}),
         project,
       })),
-      { title: "Select Project", placeHolder: "Project for Bromine commands" },
+      { title: "Select Project", placeHolder: "Bromine commands use this project" },
     );
     if (picked) {
-      await this.state.update(ACTIVE_KEY, picked.project.root.fsPath);
-      this.changed.fire();
+      await this.activate(picked.project.root.fsPath);
     }
     return picked?.project;
+  }
+
+  async activate(root: string): Promise<void> {
+    if (!this.all.some((project) => project.root.fsPath === root)) {
+      return;
+    }
+    await this.state.update(ACTIVE_KEY, root);
+    this.changed.fire();
   }
 
   require(): Project | undefined {
     const project = this.active;
     if (!project) {
       void vscode.window.showInformationMessage(
-        `This command needs a folder with a ${PROJECT_FILE} file.`,
+        `Open a folder that has a ${PROJECT_FILE} file first.`,
       );
     }
     return project;
