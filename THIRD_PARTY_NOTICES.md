@@ -30,6 +30,10 @@ contains or is derived from the following third-party code:
 - [FreeRTOS-Kernel](https://github.com/FreeRTOS/FreeRTOS-Kernel) V11.3.3,
   Copyright (C) Amazon.com, Inc. or its affiliates, MIT licensed. Included
   unmodified as a submodule at [kernel/freertos/](kernel/freertos/).
+- [Doxygen Awesome](https://github.com/jothepro/doxygen-awesome-css) v2.5.0,
+  Copyright (c) 2021 - 2023 jothepro, MIT licensed. Included unmodified as a
+  submodule at [site/docs/doxygen-awesome-css/](site/docs/doxygen-awesome-css/)
+  and used as the stylesheet of the documentation site.
 - [vex-sdk](https://github.com/vexide/vex-sdk), Copyright (c) 2025 vexide, MIT
   licensed. The V5 SDK declarations and jump table in [kernel/sdk/](kernel/sdk/)
   are derived from it.
