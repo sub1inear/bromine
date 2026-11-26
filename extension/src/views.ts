@@ -5,50 +5,14 @@
  */
 
 import * as vscode from "vscode";
-import { type Commands, usesProsKernel } from "./commands";
+import { usesProsKernel } from "./commands";
 import type { Devices } from "./device";
-import type { Project, Projects } from "./project";
-import { KERNEL } from "./protocol";
+import type { Projects } from "./project";
 
 const STATUS_PRIORITY = 100;
-const PROMPTED_KEY = "bromine.kernelPrompted";
-const NEVER_KEY = "bromine.kernelNeverPrompt";
 const USES_PROS_KERNEL = "bromine.usesProsKernel";
 
-export interface ViewState {
-  readonly workspace: vscode.Memento;
-  readonly global: vscode.Memento;
-}
-
-async function promptSwitch(project: Project, commands: Commands, state: ViewState): Promise<void> {
-  const prompted = state.workspace.get<string[]>(PROMPTED_KEY, []);
-  if (state.global.get<boolean>(NEVER_KEY, false) || prompted.includes(project.root.fsPath)) {
-    return;
-  }
-  await state.workspace.update(PROMPTED_KEY, [...prompted, project.root.fsPath]);
-  const kernel = project.templates.find((template) => template.name === KERNEL);
-  const change = "Switch Now";
-  const later = "Later";
-  const never = "Don't Ask Again";
-  const choice = await vscode.window.showInformationMessage(
-    `${project.name} uses the PROS kernel${kernel ? ` ${kernel.version}` : ""}. Switch it to the Bromine kernel?`,
-    change,
-    later,
-    never,
-  );
-  if (choice === change) {
-    await commands.switchProject(project);
-  } else if (choice === never) {
-    await state.global.update(NEVER_KEY, true);
-  }
-}
-
-export function createViews(
-  projects: Projects,
-  devices: Devices,
-  commands: Commands,
-  state: ViewState,
-): vscode.Disposable[] {
+export function createViews(projects: Projects, devices: Devices): vscode.Disposable[] {
   const project = vscode.window.createStatusBarItem(
     "bromine.project",
     vscode.StatusBarAlignment.Left,
@@ -62,7 +26,7 @@ export function createViews(
     STATUS_PRIORITY - 1,
   );
   device.name = "Bromine V5";
-  device.command = "bromine.dashboard.focus";
+  device.command = "bromine.device.focus";
   const upload = vscode.window.createStatusBarItem(
     "bromine.buildUpload",
     vscode.StatusBarAlignment.Left,
@@ -111,11 +75,7 @@ export function createViews(
         : active.root.fsPath;
     project.show();
     upload.show();
-    const pros = usesProsKernel(active);
-    void vscode.commands.executeCommand("setContext", USES_PROS_KERNEL, pros);
-    if (pros) {
-      void promptSwitch(active, commands, state);
-    }
+    void vscode.commands.executeCommand("setContext", USES_PROS_KERNEL, usesProsKernel(active));
     updateDevice();
   };
   update();

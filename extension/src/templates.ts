@@ -9,7 +9,7 @@ import type { Bootstrap } from "./bootstrap";
 import type { Cli } from "./cli";
 import type { Projects } from "./project";
 import { type CatalogEntry, type CatalogState, isBromine, KERNEL, LIBLVGL } from "./protocol";
-import { isMessage, post, runCommand, webviewHtml, webviewOptions } from "./webview";
+import { isMessage, openLink, post, runCommand, webviewHtml, webviewOptions } from "./webview";
 
 const VIEW_ID = "bromine.templates";
 const QUERY_KIND = "template-query";
@@ -204,6 +204,8 @@ export class Catalog implements vscode.WebviewViewProvider, vscode.Disposable {
           void this.load(false);
         }
         this.send();
+      } else if (message.type === "open") {
+        openLink(message);
       } else {
         runCommand(message);
       }

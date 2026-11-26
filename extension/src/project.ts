@@ -6,6 +6,7 @@
 
 import * as path from "node:path";
 import * as vscode from "vscode";
+import type { Activity } from "./activity";
 import { AFTER_UPLOAD, type AfterUpload, DEFAULT_AFTER } from "./protocol";
 
 export const PROJECT_FILE = "project.pros";
@@ -131,6 +132,7 @@ export class Projects implements vscode.Disposable {
 
   constructor(
     private readonly state: vscode.Memento,
+    private readonly activity: Activity,
     private readonly log: vscode.LogOutputChannel,
   ) {}
 
@@ -181,7 +183,8 @@ export class Projects implements vscode.Disposable {
   require(): Project | undefined {
     const project = this.active;
     if (!project) {
-      void vscode.window.showInformationMessage(
+      this.activity.inform(
+        "No project open",
         `Open a folder that has a ${PROJECT_FILE} file first.`,
       );
     }

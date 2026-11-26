@@ -135,92 +135,44 @@ a:hover,
     margin-top: 4px;
 }
 
-.busy {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    height: 2px;
+.button-row.columns-3 {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.button-row.columns-2 {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.button-row .button {
+    min-width: 0;
+    padding: 4px 6px;
+}
+
+.button-row .button span:last-child {
     overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.busy.idle {
-    height: 0;
+.view-body {
+    padding: 6px 12px 10px;
 }
 
-.busy-bar {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 30%;
-    height: 2px;
-    background: var(--vscode-progressBar-background);
-    animation: busy 1.5s ease-in-out infinite;
+.view-body > :first-child,
+.view-body > .card-header:first-child {
+    margin-top: 0;
 }
 
-@keyframes busy {
-    from {
-        transform: translateX(-100%);
-    }
-    to {
-        transform: translateX(400%);
-    }
+.view-body .button.wide {
+    margin-top: 6px;
 }
 
-.section > summary {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    height: var(--row-height);
-    padding: 0 8px 0 2px;
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    list-style: none;
-    cursor: pointer;
-    user-select: none;
+.view-body .rows {
+    margin-top: 6px;
 }
 
-.section > summary::-webkit-details-marker {
-    display: none;
-}
-
-.section > summary:focus-visible {
-    outline: 1px solid var(--vscode-focusBorder);
-    outline-offset: -1px;
-}
-
-.section[open] > summary .chevron {
-    transform: rotate(90deg);
-}
-
-.section-title {
-    flex: 1;
-}
-
-.section-actions {
-    display: none;
-}
-
-.section > summary:hover .section-actions,
-.section > summary:focus-within .section-actions {
-    display: inline-flex;
-}
-
-.badge {
-    min-width: 18px;
-    margin-right: 4px;
-    padding: 0 5px;
-    border-radius: 11px;
-    font-size: 11px;
-    font-weight: 400;
-    line-height: 18px;
-    text-align: center;
-    color: var(--vscode-badge-foreground);
-    background: var(--vscode-badge-background);
-}
-
-.section-body {
-    padding: 0 12px 12px 20px;
+.list {
+    margin-bottom: var(--gap);
 }
 
 .card-header {
@@ -237,16 +189,31 @@ a:hover,
     border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, transparent));
 }
 
-.project-picker {
-    flex: 1;
-    min-width: 0;
-    width: auto;
+.inline-input {
+    width: 100%;
+    margin-left: -5px;
+    padding: 0 4px;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: calc(var(--row-height) - 2px);
+    color: inherit;
+    background: transparent;
 }
 
-.row-action {
-    display: inline-flex;
-    margin-left: 4px;
-    vertical-align: middle;
+.inline-input:hover {
+    border-color: var(--vscode-input-border, var(--vscode-widget-border, transparent));
+}
+
+.inline-input:focus {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: -1px;
+    background: var(--vscode-input-background);
+}
+
+.inline-input::placeholder {
+    color: var(--vscode-descriptionForeground);
 }
 
 .card-title {
@@ -262,27 +229,6 @@ a:hover,
 .item-actions {
     display: inline-flex;
     margin-left: auto;
-}
-
-.callout {
-    margin-top: var(--gap);
-    padding: 8px;
-    border-left: 3px solid var(--vscode-editorWarning-foreground);
-    border-radius: var(--radius);
-    background: var(
-        --vscode-inputValidation-warningBackground,
-        var(--vscode-textBlockQuote-background)
-    );
-}
-
-.callout-text {
-    display: flex;
-    gap: 6px;
-    line-height: 1.4;
-}
-
-.callout .button.wide {
-    margin-top: 8px;
 }
 
 .rows {
@@ -469,7 +415,7 @@ a:hover,
     display: flex;
     align-items: center;
     gap: 2px;
-    padding: 8px 12px 4px 20px;
+    padding: 8px 12px 4px;
     background: var(--vscode-sideBar-background);
 }
 
@@ -507,7 +453,7 @@ a:hover,
 .chips {
     display: flex;
     gap: 4px;
-    padding: 4px 12px 6px 20px;
+    padding: 4px 12px 6px;
 }
 
 .chip {
@@ -534,11 +480,11 @@ a:hover,
 
 .catalog > .empty,
 .catalog > .error {
-    padding: 0 12px 0 20px;
+    padding: 0 12px;
 }
 
 .catalog-item {
-    padding: 8px 12px 8px 20px;
+    padding: 8px 12px;
     cursor: pointer;
 }
 
@@ -597,7 +543,13 @@ a:hover,
     white-space: normal;
 }
 
-.installed {
+.status {
+    flex: 0 0 auto;
+    padding-top: 2px;
+    color: var(--vscode-descriptionForeground);
+}
+
+.status.installed {
     color: var(--vscode-testing-iconPassed, var(--vscode-foreground));
 }
 
@@ -664,12 +616,4 @@ a:hover,
 
 .setting-control {
     max-width: 320px;
-}
-
-.settings .callout .button {
-    margin-top: 8px;
-}
-
-.settings .row-label {
-    flex-basis: 140px;
 }

@@ -12,7 +12,7 @@ import {
   KERNEL,
   originLabel,
 } from "../protocol";
-import { button, h, icon, listen, run, save, saved } from "./dom";
+import { button, h, icon, listen, run, save, saved, send } from "./dom";
 
 type Filter = "all" | "installed" | "updates";
 
@@ -26,6 +26,7 @@ let current: CatalogState | undefined;
 let query = saved<string>("query", "");
 let filter = saved<Filter>("filter", "all");
 let expanded = saved<string>("expanded", "");
+const picked = new Map<string, number>();
 
 const search = h("input", {
   class: "search",
@@ -82,89 +83,101 @@ function install(entry: CatalogEntry, version: CatalogVersion): void {
   });
 }
 
-function action(entry: CatalogEntry, state: CatalogState): HTMLElement | null {
-  const latest = newest(entry);
-  if (!latest || !state.project) {
+function isInstalled(entry: CatalogEntry, version: CatalogVersion | undefined): boolean {
+  return (
+    version !== undefined &&
+    entry.installed?.version === version.version &&
+    entry.installed.origin === version.origin
+  );
+}
+
+function switching(entry: CatalogEntry): boolean {
+  return entry.name === KERNEL && entry.installed !== undefined && !isBromine(entry.installed);
+}
+
+function pickedVersion(entry: CatalogEntry): CatalogVersion | undefined {
+  const index = picked.get(entry.name);
+  if (index !== undefined) {
+    return entry.versions[index];
+  }
+  return entry.versions.find((version) => isInstalled(entry, version)) ?? newest(entry);
+}
+
+function target(entry: CatalogEntry, open: boolean): CatalogVersion | undefined {
+  if (open) {
+    return pickedVersion(entry);
+  }
+  return entry.installed && !hasUpdate(entry) ? undefined : newest(entry);
+}
+
+function action(entry: CatalogEntry, state: CatalogState, open: boolean): HTMLElement | null {
+  if (!state.project) {
     return null;
   }
-  if (!entry.installed) {
+  if (switching(entry)) {
     return button(
-      "Install",
-      undefined,
-      () => {
-        install(entry, latest);
-      },
-      { primary: true, class: "small" },
-    );
-  }
-  if (entry.name === KERNEL && !isBromine(entry.installed)) {
-    return button(
-      "Switch",
+      "Switch to Bromine",
       undefined,
       () => {
         run("bromine.switchKernel");
       },
-      { primary: true, class: "small", title: "Switch to Bromine Kernel" },
+      { class: "small", title: "Switch to Bromine Kernel" },
     );
   }
-  if (hasUpdate(entry)) {
-    return button(
-      "Update",
-      undefined,
-      () => {
-        install(entry, latest);
-      },
-      { primary: true, class: "small", title: `Update to ${latest.version}` },
-    );
+  const version = target(entry, open);
+  if (!version || isInstalled(entry, version)) {
+    return entry.installed
+      ? h("span", { class: "status installed", title: "Installed" }, icon("check"))
+      : null;
   }
-  return h("span", { class: "installed", title: "Installed" }, icon("check"));
+  const update = entry.installed !== undefined && version === newest(entry) && hasUpdate(entry);
+  return button(
+    update ? "Update" : "Install",
+    undefined,
+    () => {
+      install(entry, version);
+    },
+    {
+      primary: true,
+      class: "small",
+      title: `${update ? "Update to" : "Install"} ${version.version}`,
+    },
+  );
 }
 
-function details(entry: CatalogEntry, state: CatalogState): HTMLElement {
+function details(entry: CatalogEntry): HTMLElement {
   const select = h("select", { class: "dropdown", attrs: { "aria-label": "Version" } });
+  const chosen = pickedVersion(entry);
   entry.versions.forEach((version, index) => {
     const label = [version.version, originLabel(version.origin), version.cached ? "downloaded" : ""]
       .filter(Boolean)
       .join(" · ");
     const option = h("option", { attrs: { value: String(index) } }, label);
-    if (entry.installed?.version === version.version && entry.installed.origin === version.origin) {
-      option.selected = true;
-    }
+    option.selected = version === chosen;
     select.append(option);
   });
-  const chosen = (): CatalogVersion | undefined => entry.versions[Number(select.value)];
+  select.addEventListener("change", () => {
+    picked.set(entry.name, Number(select.value));
+    render();
+  });
   return h(
     "div",
     { class: "catalog-details" },
-    h("div", { class: "version-row" }, select),
+    switching(entry) ? null : h("div", { class: "version-row" }, select),
     h(
       "div",
       { class: "button-row" },
-      button(
-        "Install",
-        "cloud-download",
-        () => {
-          const version = chosen();
-          if (version) {
-            install(entry, version);
-          }
-        },
-        { primary: true, disabled: !state.project },
-      ),
       entry.installed
         ? button("Remove", "trash", () => {
             run("bromine.uninstallTemplate", { name: entry.name });
           })
         : null,
+      entry.homepage
+        ? button("Homepage", "link-external", () => {
+            send({ type: "open", url: entry.homepage ?? "" });
+          })
+        : null,
     ),
-    entry.homepage
-      ? h(
-          "a",
-          { class: "link", attrs: { href: entry.homepage } },
-          icon("link-external"),
-          " Homepage",
-        )
-      : null,
   );
 }
 
@@ -178,6 +191,7 @@ function card(entry: CatalogEntry, state: CatalogState): HTMLElement {
       onClick: () => {
         expanded = open ? "" : entry.name;
         save("expanded", expanded);
+        picked.delete(entry.name);
         render();
       },
     },
@@ -196,14 +210,14 @@ function card(entry: CatalogEntry, state: CatalogState): HTMLElement {
         ),
         entry.description ? h("div", { class: "catalog-description" }, entry.description) : null,
       ),
-      action(entry, state),
+      action(entry, state, open),
     ),
-    open ? expandedArea(entry, state) : null,
+    open ? expandedArea(entry) : null,
   );
 }
 
-function expandedArea(entry: CatalogEntry, state: CatalogState): HTMLElement {
-  const area = h("div", { class: "catalog-expanded" }, details(entry, state));
+function expandedArea(entry: CatalogEntry): HTMLElement {
+  const area = h("div", { class: "catalog-expanded" }, details(entry));
   area.addEventListener("click", (event) => {
     event.stopPropagation();
   });

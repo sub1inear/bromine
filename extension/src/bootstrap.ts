@@ -13,6 +13,7 @@ import type { IncomingMessage } from "node:http";
 import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
 import * as vscode from "vscode";
+import type { Activity } from "./activity";
 import { type Cli, type CliRecord, CliError } from "./cli";
 import * as pin from "./pin.json";
 
@@ -31,10 +32,6 @@ const PERCENT = 100;
 const TOOLCHAIN_LIST = ["toolchain", "list"];
 const TOOLCHAIN_INSTALL = ["toolchain", "install"];
 const TOOLCHAIN_LIST_KIND = "toolchain-list";
-const NOTIFICATION_TITLE = "Bromine";
-const RETRY = "Retry";
-const SHOW_OUTPUT = "Show Output";
-const SHOW_OUTPUT_COMMAND = "bromine.showOutput";
 
 const TARGETS: Readonly<Record<string, string>> = {
   "win32-x64": "x86_64-pc-windows-msvc",
@@ -174,8 +171,13 @@ export class Bootstrap {
   constructor(
     private readonly storage: vscode.Uri,
     private readonly cli: Cli,
+    private readonly activity: Activity,
     private readonly log: vscode.LogOutputChannel,
   ) {}
+
+  private readonly showLog = (): void => {
+    this.log.show();
+  };
 
   start(): Promise<void> {
     this.running ??= this.setup().finally(() => {
@@ -205,15 +207,9 @@ export class Bootstrap {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.log.error(`Setup failed: ${message}`);
-      void vscode.window
-        .showErrorMessage(`Bromine setup failed: ${message}`, RETRY, SHOW_OUTPUT)
-        .then((choice) => {
-          if (choice === RETRY) {
-            void this.start();
-          } else if (choice === SHOW_OUTPUT) {
-            void vscode.commands.executeCommand(SHOW_OUTPUT_COMMAND);
-          }
-        });
+      this.activity.fail("Bromine setup failed", `${message}. Click to try again.`, () =>
+        this.start(),
+      );
     }
   }
 
@@ -232,19 +228,18 @@ export class Bootstrap {
     const directory = path.join(root, release.version);
     const executable = path.join(directory, executableName());
     if (!(await exists(executable))) {
-      await vscode.window.withProgress(
-        {
-          location: vscode.ProgressLocation.Notification,
-          title: `${NOTIFICATION_TITLE}: installing bromine ${release.version}`,
-        },
+      await this.activity.run(
+        `Installing bromine ${release.version}`,
         async (progress) => {
-          let reported = 0;
           await this.install(release, root, directory, (message, fraction) => {
-            const percent = fraction === undefined ? reported : Math.floor(fraction * PERCENT);
-            progress.report({ message, increment: percent - reported });
-            reported = percent;
+            progress(
+              fraction === undefined
+                ? message
+                : `${message} ${String(Math.floor(fraction * PERCENT))}%`,
+            );
           });
         },
+        this.showLog,
       );
     }
     this.cli.useManaged(executable);
@@ -307,12 +302,8 @@ export class Bootstrap {
     if (complete) {
       return;
     }
-    await vscode.window.withProgress(
-      {
-        location: vscode.ProgressLocation.Notification,
-        title: `${NOTIFICATION_TITLE}: installing the toolchain`,
-        cancellable: true,
-      },
+    await this.activity.run(
+      "Installing the toolchain",
       async (progress, token) => {
         const onRecord = (record: CliRecord): void => {
           if (record.type !== "progress") {
@@ -321,7 +312,7 @@ export class Bootstrap {
           const percent = record.total
             ? ` ${String(Math.floor((record.done / record.total) * PERCENT))}%`
             : "";
-          progress.report({ message: `${record.task}${percent}` });
+          progress(`${record.task}${percent}`);
         };
         try {
           await this.cli.runChecked(TOOLCHAIN_INSTALL, { token, onRecord });
@@ -333,6 +324,7 @@ export class Bootstrap {
           throw error;
         }
       },
+      this.showLog,
     );
   }
 }

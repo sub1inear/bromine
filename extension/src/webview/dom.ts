@@ -168,32 +168,3 @@ export function ago(time: number): string {
   }
   return new Date(time).toLocaleDateString();
 }
-
-export function section(
-  id: string,
-  title: string,
-  badge: string | undefined,
-  actions: Node[],
-  ...content: Child[]
-): HTMLElement {
-  const open = saved<Record<string, boolean>>("sections", {})[id] ?? true;
-  const details = h(
-    "details",
-    { class: "section" },
-    h(
-      "summary",
-      {},
-      icon("chevron-right", "chevron"),
-      h("span", { class: "section-title" }, title),
-      badge ? h("span", { class: "badge" }, badge) : null,
-      h("span", { class: "section-actions" }, ...actions),
-    ),
-    h("div", { class: "section-body" }, ...content),
-  );
-  details.open = open;
-  details.addEventListener("toggle", () => {
-    const sections = saved<Record<string, boolean>>("sections", {});
-    save("sections", { ...sections, [id]: details.open });
-  });
-  return details;
-}

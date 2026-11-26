@@ -8,14 +8,11 @@ import {
   AFTER_UPLOAD,
   type AfterUpload,
   ICONS,
-  isBromine,
-  KERNEL,
-  originLabel,
   type ProjectField,
   type ProjectSettings,
   SLOTS,
 } from "../protocol";
-import { button, h, icon, listen, run, send } from "./dom";
+import { button, h, listen, run, send } from "./dom";
 
 const TEXT_DELAY = 500;
 const AFTER_LABELS: Readonly<Record<AfterUpload, string>> = {
@@ -99,8 +96,6 @@ const after = selectInput(
   AFTER_UPLOAD.map((value) => [value, AFTER_LABELS[value]] as const),
 );
 const error = h("div", { class: "error hidden" });
-const kernel = h("div", {});
-const templates = h("div", { class: "rows" });
 
 function assign(element: HTMLInputElement | HTMLSelectElement, value: string): void {
   if (document.activeElement !== element && element.value !== value) {
@@ -116,50 +111,6 @@ function update(settings: ProjectSettings): void {
   assign(slot, String(settings.slot));
   assign(iconSelect, settings.icon);
   assign(after, settings.after);
-  const installed = settings.templates.find((template) => template.name === KERNEL);
-  kernel.replaceChildren(
-    ...(installed && !isBromine(installed)
-      ? [
-          h(
-            "div",
-            { class: "callout" },
-            h(
-              "div",
-              { class: "callout-text" },
-              icon("info"),
-              h(
-                "span",
-                {},
-                `This project uses the ${originLabel(installed.origin) || "PROS"} kernel ${installed.version}.`,
-              ),
-            ),
-            button(
-              "Switch to Bromine Kernel",
-              "arrow-swap",
-              () => {
-                run("bromine.switchKernel");
-              },
-              { primary: true },
-            ),
-          ),
-        ]
-      : []),
-  );
-  templates.replaceChildren(
-    ...settings.templates.map((template) =>
-      h(
-        "div",
-        { class: "row" },
-        h("span", { class: "row-label" }, template.name),
-        h(
-          "span",
-          { class: "row-value" },
-          template.version,
-          h("span", { class: "muted" }, ` ${originLabel(template.origin)}`),
-        ),
-      ),
-    ),
-  );
 }
 
 document.getElementById("root")?.replaceChildren(
@@ -175,7 +126,6 @@ document.getElementById("root")?.replaceChildren(
       }),
     ),
     error,
-    kernel,
     setting(
       "Upload",
       "Project Name",
@@ -206,8 +156,6 @@ document.getElementById("root")?.replaceChildren(
       "Set what the V5 Brain does after uploading the project.",
       after,
     ),
-    h("h2", {}, "Templates"),
-    templates,
   ),
 );
 

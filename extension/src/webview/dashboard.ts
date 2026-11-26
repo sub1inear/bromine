@@ -9,28 +9,15 @@ import {
   type DashboardState,
   type DeviceView,
   HOT_LIMIT,
-  isBromine,
-  KERNEL,
-  originLabel,
   type ProjectView,
-  type TemplateView,
+  ROBOT_NAME_LIMIT,
+  TEAM_NUMBER_LIMIT,
 } from "../protocol";
-import {
-  ago,
-  button,
-  bytes,
-  type Child,
-  h,
-  icon,
-  iconButton,
-  listen,
-  mount,
-  run,
-  section,
-} from "./dom";
+import { ago, button, bytes, type Child, h, icon, iconButton, listen, mount, run } from "./dom";
 
 const HOT_WARNING = 0.9;
 const PERCENT = 100;
+const INLINE_INPUT = "inline-input";
 
 let current: DashboardState | undefined;
 
@@ -47,242 +34,140 @@ function muted(text: string): HTMLElement {
   return h("span", { class: "muted" }, text);
 }
 
-function kernelCallout(project: ProjectView): Child {
-  const kernel = project.kernel;
-  if (!kernel || isBromine(kernel)) {
+function sizeText(build: NonNullable<ProjectView["build"]>): Child[] {
+  if (build.hot === undefined) {
+    return [build.monolith === undefined ? muted("unknown") : bytes(build.monolith)];
+  }
+  const share = build.hot / HOT_LIMIT;
+  const hot = `hot ${bytes(build.hot)}`;
+  return [
+    share >= HOT_WARNING
+      ? h(
+          "span",
+          {
+            class: "warning",
+            title: `${String(Math.round(share * PERCENT))}% of the 8 MiB hot limit`,
+          },
+          icon("warning"),
+          ` ${hot}`,
+        )
+      : hot,
+    build.cold === undefined ? null : `, cold ${bytes(build.cold)}`,
+  ];
+}
+
+function buildRows(project: ProjectView): HTMLElement[] {
+  const build = project.build;
+  if (!build) {
+    return [row("Built", muted("not yet"))];
+  }
+  return [row("Built", ago(build.built)), row("Size", ...sizeText(build))];
+}
+
+function projectList(state: DashboardState): Child {
+  if (state.projects.length < 2) {
     return null;
   }
   return h(
     "div",
-    { class: "callout" },
-    h(
-      "div",
-      { class: "callout-text" },
-      icon("info"),
-      h("span", {}, `This project uses the ${originLabel(kernel.origin) || "PROS"} kernel.`),
-    ),
+    { class: "list" },
+    ...state.projects.map((project) => {
+      const active = project.root === state.active;
+      return h(
+        "div",
+        {
+          class: `item selectable${active ? " selected" : ""}`,
+          title: project.root,
+          onClick: () => {
+            run("bromine.selectProject", project.root);
+          },
+        },
+        icon(active ? "circle-filled" : "circle-outline"),
+        h("span", { class: "item-label" }, project.name),
+        h("span", { class: "item-description" }, project.folder),
+      );
+    }),
+  );
+}
+
+function noProject(): HTMLElement[] {
+  return [
+    h("p", { class: "empty" }, "Open a folder with a project.pros file, or create a project."),
     button(
-      "Switch to Bromine Kernel",
-      "arrow-swap",
+      "New Project",
+      "new-folder",
       () => {
-        run("bromine.switchKernel");
+        run("bromine.newProject");
       },
       { primary: true, class: "wide" },
     ),
-  );
-}
-
-function buildRow(project: ProjectView): HTMLElement {
-  const build = project.build;
-  if (!build) {
-    return row("Built", muted("never"));
-  }
-  const size = build.hot ?? build.monolith;
-  const parts: Child[] = [ago(build.built)];
-  if (size !== undefined) {
-    const share = build.hot === undefined ? 0 : build.hot / HOT_LIMIT;
-    const text = bytes(size);
-    parts.push(
-      muted(", "),
-      share >= HOT_WARNING
-        ? h(
-            "span",
-            {
-              class: "warning",
-              title: `${String(Math.round(share * PERCENT))}% of the 8 MiB limit`,
-            },
-            icon("warning"),
-            ` ${text}`,
-          )
-        : muted(text),
-    );
-  }
-  return row("Built", ...parts);
-}
-
-function templateRow(template: TemplateView): HTMLElement {
-  const isKernel = template.name === KERNEL;
-  const origin = isKernel ? originLabel(template.origin) : "";
-  return h(
-    "div",
-    { class: "item" },
-    icon(isKernel ? "chip" : "package"),
-    h("span", { class: "item-label" }, template.name),
-    h("span", { class: "item-description" }, template.version, origin ? ` ${origin}` : null),
-    template.upgrade
-      ? h(
-          "button",
-          {
-            class: "pill",
-            title: `Update to ${template.upgrade}`,
-            onClick: () => {
-              run("bromine.installTemplate", {
-                name: template.name,
-                version: template.upgrade,
-              });
-            },
-          },
-          icon("arrow-up"),
-          template.upgrade,
-        )
-      : null,
-    h(
-      "span",
-      { class: "item-actions" },
-      iconButton("trash", `Remove ${template.name}`, () => {
-        run("bromine.uninstallTemplate", { name: template.name });
-      }),
+    button(
+      "Open Folder",
+      "folder-opened",
+      () => {
+        run("bromine.openFolder");
+      },
+      { class: "wide" },
     ),
-  );
-}
-
-function projectPicker(state: DashboardState, active: ProjectView): HTMLElement {
-  if (state.projects.length < 2) {
-    return h("span", { class: "card-title", title: active.root }, active.name);
-  }
-  const select = h("select", {
-    class: "dropdown project-picker",
-    attrs: { "aria-label": "Project" },
-  });
-  for (const project of state.projects) {
-    const option = h(
-      "option",
-      { attrs: { value: project.root }, title: project.root },
-      project.name === project.folder ? project.name : `${project.name} (${project.folder})`,
-    );
-    option.selected = project.root === active.root;
-    select.append(option);
-  }
-  select.addEventListener("change", () => {
-    run("bromine.selectProject", select.value);
-  });
-  return select;
-}
-
-function templateList(project: ProjectView, state: DashboardState): Child[] {
-  const upgrades = project.templates.filter((template) => template.upgrade).length;
-  return [
-    h(
-      "div",
-      { class: "subheader" },
-      h("span", {}, "Templates"),
-      state.checking ? icon("loading", "codicon-modifier-spin muted") : null,
-      h(
-        "span",
-        { class: "subheader-actions" },
-        upgrades > 1
-          ? iconButton("arrow-circle-up", "Update all", () => {
-              run("bromine.upgradeProject");
-            })
-          : null,
-        iconButton("refresh", "Check for updates", () => {
-          run("bromine.checkUpgrades");
-        }),
-        iconButton("add", "Add a template", () => {
-          run("bromine.templates.focus");
-        }),
-      ),
-    ),
-    ...project.templates.map(templateRow),
-    project.templates.length === 0 ? h("div", { class: "empty" }, "None") : null,
   ];
 }
 
-function projectSection(state: DashboardState): HTMLElement {
+function projectPart(state: DashboardState): Child[] {
   const active =
     state.projects.find((project) => project.root === state.active) ?? state.projects[0];
   if (!active) {
-    return section(
-      "project",
-      "Project",
-      undefined,
-      [],
-      h("p", { class: "empty" }, "Open a folder with a project.pros file, or create a project."),
-      button(
-        "New Project",
-        "new-folder",
-        () => {
-          run("bromine.newProject");
-        },
-        { primary: true, class: "wide" },
-      ),
-      button(
-        "Open Folder",
-        "folder-opened",
-        () => {
-          run("bromine.openFolder");
-        },
-        { class: "wide" },
-      ),
-    );
+    return noProject();
   }
   const busy = state.busy !== undefined;
-  return section(
-    "project",
-    "Project",
-    undefined,
-    [],
-    h(
-      "div",
-      { class: "card-header" },
-      icon("project"),
-      projectPicker(state, active),
-      h(
-        "span",
-        { class: "card-actions" },
-        iconButton("settings-gear", "Project settings", () => {
-          run("bromine.projectSettings", active.root);
-        }),
-      ),
-    ),
-    kernelCallout(active),
+  const action = (label: string, iconName: string, command: string): HTMLButtonElement =>
     button(
-      "Build & Upload",
-      "cloud-upload",
+      label,
+      iconName,
       () => {
-        run("bromine.buildUpload");
+        run(command);
       },
-      { primary: true, disabled: busy, class: "wide" },
+      { disabled: busy },
+    );
+  return [
+    projectList(state) ??
+      h(
+        "div",
+        { class: "card-header" },
+        icon("project"),
+        h("span", { class: "card-title", title: active.root }, active.name),
+      ),
+    busy
+      ? button(
+          "Cancel",
+          "close",
+          () => {
+            run("bromine.cancel");
+          },
+          { class: "wide" },
+        )
+      : button(
+          "Build & Upload",
+          "cloud-upload",
+          () => {
+            run("bromine.buildUpload");
+          },
+          { primary: true, class: "wide" },
+        ),
+    h(
+      "div",
+      { class: "button-row columns-3" },
+      action("Build", "tools", "bromine.build"),
+      action("Upload", "arrow-up", "bromine.upload"),
+      action("Clean", "clear-all", "bromine.clean"),
     ),
     h(
       "div",
-      { class: "button-row" },
-      button(
-        "Build",
-        "tools",
-        () => {
-          run("bromine.build");
-        },
-        { disabled: busy },
-      ),
-      button(
-        "Upload",
-        "arrow-up",
-        () => {
-          run("bromine.upload");
-        },
-        { disabled: busy },
-      ),
-      button(
-        "Run",
-        "play",
-        () => {
-          run("bromine.run");
-        },
-        { disabled: busy },
-      ),
-      button(
-        "Stop",
-        "debug-stop",
-        () => {
-          run("bromine.stop");
-        },
-        { disabled: busy },
-      ),
+      { class: "button-row columns-2" },
+      action("Run", "play", "bromine.run"),
+      action("Stop", "debug-stop", "bromine.stop"),
     ),
-    h("div", { class: "rows" }, row("Slot", String(active.slot)), buildRow(active)),
-    ...templateList(active, state),
-  );
+    h("div", { class: "rows" }, ...buildRows(active)),
+  ];
 }
 
 function programRow(device: DeviceView, program: DeviceView["programs"][number]): HTMLElement {
@@ -290,9 +175,10 @@ function programRow(device: DeviceView, program: DeviceView["programs"][number])
   const ref = { port: device.port, slot: program.slot };
   return h(
     "div",
-    { class: "item", title: [name, bytes(program.size), program.date].filter(Boolean).join("\n") },
+    { class: "item", title: [name, program.date].filter(Boolean).join("\n") },
     h("span", { class: "slot" }, String(program.slot)),
     h("span", { class: "item-label" }, name),
+    h("span", { class: "item-description" }, bytes(program.size)),
     h(
       "span",
       { class: "item-actions" },
@@ -306,15 +192,51 @@ function programRow(device: DeviceView, program: DeviceView["programs"][number])
   );
 }
 
-function editable(value: string | undefined, title: string, onClick: () => void): Child[] {
-  return [
-    value ?? muted("not set"),
-    h("span", { class: "row-action" }, iconButton("edit", title, onClick)),
-  ];
+function editing(): boolean {
+  return document.activeElement?.classList.contains(INLINE_INPUT) === true;
+}
+
+function inlineInput(
+  device: DeviceView,
+  command: string,
+  value: string | undefined,
+  limit: number,
+): HTMLInputElement {
+  const saved = value ?? "";
+  const input = h("input", {
+    class: INLINE_INPUT,
+    attrs: {
+      type: "text",
+      spellcheck: "false",
+      maxlength: String(limit),
+      placeholder: "not set",
+      "aria-label": command === "bromine.setTeamNumber" ? "Team number" : "Robot name",
+    },
+  });
+  input.value = saved;
+  let cancelled = false;
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      input.blur();
+    } else if (event.key === "Escape") {
+      cancelled = true;
+      input.blur();
+    }
+  });
+  input.addEventListener("blur", () => {
+    const next = input.value.trim();
+    if (cancelled || !next || next === saved) {
+      input.value = saved;
+    } else {
+      run(command, { port: device.port, value: next });
+    }
+    cancelled = false;
+    render();
+  });
+  return input;
 }
 
 function deviceBody(device: DeviceView): Child[] {
-  const ref = { port: device.port };
   if (device.loading) {
     return [h("div", { class: "empty" }, icon("loading", "codicon-modifier-spin"), " Loading")];
   }
@@ -325,19 +247,9 @@ function deviceBody(device: DeviceView): Child[] {
     h(
       "div",
       { class: "rows" },
-      row(
-        "Team",
-        ...editable(device.team, "Set team number", () => {
-          run("bromine.setTeamNumber", ref);
-        }),
-      ),
-      row(
-        "Robot",
-        ...editable(device.robot, "Set robot name", () => {
-          run("bromine.setRobotName", ref);
-        }),
-      ),
       row("VEXos", device.vexos ?? muted("unknown")),
+      row("Team", inlineInput(device, "bromine.setTeamNumber", device.team, TEAM_NUMBER_LIMIT)),
+      row("Robot", inlineInput(device, "bromine.setRobotName", device.robot, ROBOT_NAME_LIMIT)),
     ),
     h("div", { class: "subheader" }, h("span", {}, "Programs")),
     ...device.programs.map((program) => programRow(device, program)),
@@ -345,7 +257,7 @@ function deviceBody(device: DeviceView): Child[] {
   ];
 }
 
-function device(device: DeviceView, state: DashboardState): HTMLElement {
+function deviceBlock(device: DeviceView, state: DashboardState): HTMLElement {
   const ref = { port: device.port };
   const busy = state.busy !== undefined;
   return h(
@@ -380,39 +292,39 @@ function device(device: DeviceView, state: DashboardState): HTMLElement {
         },
         { disabled: busy },
       ),
+      state.projects.length > 0 && state.devices.length > 1
+        ? button(
+            "Upload Here",
+            "arrow-up",
+            () => {
+              run("bromine.upload", ref);
+            },
+            { disabled: busy },
+          )
+        : null,
     ),
   );
 }
 
-function deviceSection(state: DashboardState): HTMLElement {
-  const actions = [
-    iconButton("refresh", "Refresh", () => {
-      run("bromine.refreshDevices");
-    }),
-  ];
-  return section(
-    "brain",
-    "V5",
-    undefined,
-    actions,
-    ...(state.devices.length === 0
-      ? [
-          h("p", { class: "empty" }, "Nothing connected. Plug in a brain or controller with USB."),
-          button(
-            "Check Installation",
-            "checklist",
-            () => {
-              run("bromine.doctor");
-            },
-            { class: "wide" },
-          ),
-        ]
-      : state.devices.map((entry) => device(entry, state))),
-  );
+function devicePart(state: DashboardState): Child[] {
+  if (state.devices.length === 0) {
+    return [
+      h("p", { class: "empty" }, "Nothing connected. Plug in a brain or controller with USB."),
+      button(
+        "Check Installation",
+        "checklist",
+        () => {
+          run("bromine.doctor");
+        },
+        { class: "wide" },
+      ),
+    ];
+  }
+  return state.devices.map((device) => deviceBlock(device, state));
 }
 
 function crashItem(crash: CrashView): HTMLElement {
-  const meta = [crash.task, ago(crash.time)].filter(Boolean).join(", ");
+  const meta = [crash.task, crash.project, ago(crash.time)].filter(Boolean).join(", ");
   return h(
     "div",
     { class: "crash" },
@@ -441,37 +353,27 @@ function crashItem(crash: CrashView): HTMLElement {
   );
 }
 
-function crashSection(state: DashboardState): HTMLElement | null {
-  if (state.crashes.length === 0) {
-    return null;
-  }
-  return section(
-    "crashes",
-    "Crashes",
-    String(state.crashes.length),
-    [
-      iconButton("clear-all", "Clear", () => {
-        run("bromine.clearCrashes");
-      }),
-    ],
-    ...state.crashes.map(crashItem),
-  );
+function crashesPart(state: DashboardState): Child[] {
+  return state.crashes.map(crashItem);
 }
+
+const PARTS: Readonly<Record<string, (state: DashboardState) => Child[]>> = {
+  project: projectPart,
+  device: devicePart,
+  crashes: crashesPart,
+};
+
+const part = PARTS[document.body.dataset.part ?? ""] ?? projectPart;
 
 function render(): void {
   const state = current;
-  if (!state) {
+  if (!state || editing()) {
     return;
   }
-  const crashes = crashSection(state);
-  mount([
-    state.busy
-      ? h("div", { class: "busy" }, h("div", { class: "busy-bar" }))
-      : h("div", { class: "busy idle" }),
-    projectSection(state),
-    deviceSection(state),
-    ...(crashes ? [crashes] : []),
-  ]);
+  const content = part(state).filter(
+    (child): child is Node | string => child !== null && child !== undefined && child !== false,
+  );
+  mount([h("div", { class: "view-body" }, ...content)]);
 }
 
 listen((message) => {

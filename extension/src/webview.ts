@@ -15,6 +15,7 @@ const CODICON_CSS = "codicon.css";
 const STYLE = "style.css";
 const NONCE_BYTES = 16;
 const COMMAND_PREFIX = "bromine.";
+const HTTPS = "https";
 
 export type Page = "dashboard" | "catalog" | "settings";
 
@@ -25,7 +26,12 @@ export function webviewOptions(extension: vscode.Uri): vscode.WebviewOptions {
   };
 }
 
-export function webviewHtml(webview: vscode.Webview, extension: vscode.Uri, page: Page): string {
+export function webviewHtml(
+  webview: vscode.Webview,
+  extension: vscode.Uri,
+  page: Page,
+  part = "",
+): string {
   const asset = (...parts: string[]): string =>
     webview.asWebviewUri(vscode.Uri.joinPath(extension, DIST, ...parts)).toString();
   const nonce = randomBytes(NONCE_BYTES).toString("base64");
@@ -46,7 +52,7 @@ export function webviewHtml(webview: vscode.Webview, extension: vscode.Uri, page
 <link href="${asset(CODICONS, CODICON_CSS)}" rel="stylesheet">
 <link href="${asset(WEBVIEW, STYLE)}" rel="stylesheet">
 </head>
-<body class="page-${page}">
+<body class="page-${page}" data-part="${part}">
 <div id="root"></div>
 <script nonce="${nonce}" src="${asset(WEBVIEW, `${page}.js`)}"></script>
 </body>
@@ -59,6 +65,16 @@ export function post(webview: vscode.Webview, message: ToWebview): void {
 
 export function isMessage(value: unknown): value is FromWebview {
   return typeof value === "object" && value !== null && "type" in value;
+}
+
+export function openLink(message: FromWebview): void {
+  if (message.type !== "open") {
+    return;
+  }
+  const uri = vscode.Uri.parse(message.url, true);
+  if (uri.scheme === HTTPS) {
+    void vscode.env.openExternal(uri);
+  }
 }
 
 export function runCommand(message: FromWebview): void {

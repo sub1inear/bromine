@@ -10,6 +10,8 @@ export const PROS_ORIGIN = "pros-mainline";
 export const KERNEL = "kernel";
 export const LIBLVGL = "liblvgl";
 export const HOT_LIMIT = 0x00800000;
+export const TEAM_NUMBER_LIMIT = 7;
+export const ROBOT_NAME_LIMIT = 16;
 export const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8];
 export const ICONS = [
   "pros",
@@ -84,7 +86,6 @@ export interface CrashView {
 
 export interface DashboardState {
   readonly busy?: string;
-  readonly checking: boolean;
   readonly active?: string;
   readonly projects: readonly ProjectView[];
   readonly devices: readonly DeviceView[];
@@ -134,6 +135,7 @@ export type ToWebview =
 export type FromWebview =
   | { readonly type: "ready" }
   | { readonly type: "command"; readonly command: string; readonly arg?: unknown }
+  | { readonly type: "open"; readonly url: string }
   | { readonly type: "set"; readonly field: ProjectField; readonly value: string | number };
 
 export function originLabel(origin: string): string {

@@ -7,25 +7,19 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import type { Bootstrap } from "./bootstrap";
 import type { BrainInfo } from "./brain";
 import { nodePort } from "./brain";
-import type { Cli } from "./cli";
 import type { Commands } from "./commands";
 import type { CrashLog } from "./crashes";
 import type { Devices } from "./device";
 import type { Project, Projects } from "./project";
-import {
-  type BuildView,
-  type DashboardState,
-  isBromine,
-  KERNEL,
-  type ProjectView,
-} from "./protocol";
-import { parseUpgrades, PROJECT_REPORT } from "./templates";
+import { type BuildView, type DashboardState, KERNEL, type ProjectView } from "./protocol";
 import { isMessage, post, runCommand, webviewHtml, webviewOptions } from "./webview";
 
-const VIEW_ID = "bromine.dashboard";
+const VIEW_PREFIX = "bromine.";
+const PARTS = ["project", "device", "crashes"] as const;
+type Part = (typeof PARTS)[number];
+const HAS_CRASHES = "bromine.hasCrashes";
 const BIN_DIRECTORY = "bin";
 const HOT_BIN = "hot.package.bin";
 const COLD_BIN = "cold.package.bin";
@@ -59,24 +53,14 @@ async function buildView(project: Project): Promise<BuildView | undefined> {
   };
 }
 
-function signature(project: Project): string {
-  const templates = project.templates.map((t) => `${t.name}@${t.version}:${t.origin}`);
-  return [project.root.fsPath, ...templates].join("|");
-}
-
-export class Dashboard implements vscode.WebviewViewProvider, vscode.Disposable {
-  private view: vscode.WebviewView | undefined;
-  private watching: vscode.Disposable | undefined;
+export class Dashboard implements vscode.Disposable {
+  private readonly views = new Map<Part, vscode.WebviewView>();
+  private readonly watching = new Map<Part, vscode.Disposable>();
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private readonly upgrades = new Map<string, ReadonlyMap<string, string>>();
-  private readonly checked = new Map<string, string>();
-  private checking = 0;
   private readonly disposables: vscode.Disposable[] = [];
 
   constructor(
     private readonly extension: vscode.Uri,
-    private readonly cli: Cli,
-    private readonly bootstrap: Bootstrap,
     private readonly projects: Projects,
     private readonly devices: Devices,
     private readonly brain: BrainInfo,
@@ -87,23 +71,28 @@ export class Dashboard implements vscode.WebviewViewProvider, vscode.Disposable 
     const update = (): void => {
       this.schedule();
     };
+    const crashContext = (): void => {
+      void vscode.commands.executeCommand("setContext", HAS_CRASHES, crashes.list.length > 0);
+    };
+    crashContext();
     this.disposables.push(
-      vscode.window.registerWebviewViewProvider(VIEW_ID, this),
+      ...PARTS.map((part) =>
+        vscode.window.registerWebviewViewProvider(`${VIEW_PREFIX}${part}`, {
+          resolveWebviewView: (view) => {
+            this.resolve(part, view);
+          },
+        }),
+      ),
       watcher,
+      crashes.onDidChange(crashContext),
       watcher.onDidCreate(update),
       watcher.onDidChange(update),
       watcher.onDidDelete(update),
-      projects.onDidChange(() => {
-        this.checkUpgrades(false);
-        this.schedule();
-      }),
+      projects.onDidChange(update),
       devices.onDidChange(update),
       brain.onDidChange(update),
       crashes.onDidChange(update),
       commands.onDidChangeBusy(update),
-      vscode.commands.registerCommand("bromine.checkUpgrades", () => {
-        this.checkUpgrades(true);
-      }),
       vscode.commands.registerCommand("bromine.clearCrashes", () => crashes.clear()),
       vscode.commands.registerCommand("bromine.refreshDevices", async (node?: unknown) => {
         const port = nodePort(node);
@@ -117,24 +106,26 @@ export class Dashboard implements vscode.WebviewViewProvider, vscode.Disposable 
     );
   }
 
-  resolveWebviewView(view: vscode.WebviewView): void {
-    this.view = view;
+  private resolve(part: Part, view: vscode.WebviewView): void {
+    this.views.set(part, view);
     view.webview.options = webviewOptions(this.extension);
-    view.webview.html = webviewHtml(view.webview, this.extension, "dashboard");
+    view.webview.html = webviewHtml(view.webview, this.extension, "dashboard", part);
     const visibility = (): void => {
-      this.watching?.dispose();
-      this.watching = view.visible ? this.devices.watch() : undefined;
+      this.watching.get(part)?.dispose();
+      this.watching.delete(part);
       if (view.visible) {
-        this.checkUpgrades(false);
+        if (part === "device") {
+          this.watching.set(part, this.devices.watch());
+        }
         this.schedule();
       }
     };
     visibility();
     view.onDidChangeVisibility(visibility);
     view.onDidDispose(() => {
-      this.watching?.dispose();
-      this.watching = undefined;
-      this.view = undefined;
+      this.watching.get(part)?.dispose();
+      this.watching.delete(part);
+      this.views.delete(part);
     });
     view.webview.onDidReceiveMessage((message: unknown) => {
       if (!isMessage(message)) {
@@ -150,14 +141,16 @@ export class Dashboard implements vscode.WebviewViewProvider, vscode.Disposable 
 
   dispose(): void {
     clearTimeout(this.timer);
-    this.watching?.dispose();
+    for (const watching of this.watching.values()) {
+      watching.dispose();
+    }
     for (const disposable of this.disposables) {
       disposable.dispose();
     }
   }
 
   private schedule(): void {
-    if (!this.view?.visible) {
+    if (!this.visible()) {
       return;
     }
     clearTimeout(this.timer);
@@ -167,11 +160,20 @@ export class Dashboard implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   private async send(): Promise<void> {
-    const view = this.view;
-    if (!view) {
+    if (!this.visible()) {
       return;
     }
-    post(view.webview, { type: "dashboard", state: await this.state() });
+    const state = await this.state();
+    for (const view of this.views.values()) {
+      if (view.visible) {
+        post(view.webview, { type: "dashboard", state });
+      }
+    }
+  }
+
+  private visible(part?: Part): boolean {
+    const views = part ? [this.views.get(part)] : [...this.views.values()];
+    return views.some((view) => view?.visible === true);
   }
 
   private async state(): Promise<DashboardState> {
@@ -179,7 +181,6 @@ export class Dashboard implements vscode.WebviewViewProvider, vscode.Disposable 
     const active = this.projects.active?.root.fsPath;
     const busy = this.commands.current;
     return {
-      checking: this.checking > 0,
       projects,
       devices: this.brain.views(),
       crashes: this.crashes.list,
@@ -189,12 +190,7 @@ export class Dashboard implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   private async project(project: Project): Promise<ProjectView> {
-    const upgrades = this.upgrades.get(project.root.fsPath);
-    const templates = project.templates.map((template) => {
-      const upgrade = upgrades?.get(template.name);
-      const switching = template.name === KERNEL && !isBromine(template);
-      return upgrade && !switching ? { ...template, upgrade } : template;
-    });
+    const templates = project.templates;
     const kernel = templates.find((template) => template.name === KERNEL);
     const build = await buildView(project);
     return {
@@ -208,34 +204,5 @@ export class Dashboard implements vscode.WebviewViewProvider, vscode.Disposable 
       ...(kernel ? { kernel } : {}),
       ...(build ? { build } : {}),
     };
-  }
-
-  private checkUpgrades(force: boolean): void {
-    const project = this.projects.active;
-    if (!project || !this.view?.visible) {
-      return;
-    }
-    const key = signature(project);
-    if (!force && this.checked.get(project.root.fsPath) === key) {
-      return;
-    }
-    this.checked.set(project.root.fsPath, key);
-    this.checking += 1;
-    this.schedule();
-    void (async () => {
-      try {
-        await this.bootstrap.ready();
-        const root = project.root.fsPath;
-        const args = ["conductor", "info-project", "--ls-upgrades", "--project", root];
-        const outcome = await this.cli.run(args, { quiet: true });
-        const found = parseUpgrades(outcome.results.get(PROJECT_REPORT));
-        this.upgrades.set(root, new Map(found.map((upgrade) => [upgrade.name, upgrade.version])));
-      } catch {
-        this.checked.delete(project.root.fsPath);
-      } finally {
-        this.checking -= 1;
-        this.schedule();
-      }
-    })();
   }
 }

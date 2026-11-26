@@ -8,6 +8,7 @@ import { execFile } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import type { Activity } from "./activity";
 import type { Bootstrap } from "./bootstrap";
 import type { Cli } from "./cli";
 import type { Project, Projects } from "./project";
@@ -84,6 +85,7 @@ export class Symbolizer implements vscode.Disposable {
     private readonly cli: Cli,
     private readonly bootstrap: Bootstrap,
     private readonly projects: Projects,
+    private readonly activity: Activity,
     private readonly log: vscode.LogOutputChannel,
   ) {
     const provider: vscode.TerminalLinkProvider<AddressLink> = {
@@ -148,7 +150,7 @@ export class Symbolizer implements vscode.Disposable {
     }
     const elf = await elfFor(project, address);
     if (!elf) {
-      void vscode.window.showWarningMessage(`Build ${project.name} to look up ${hex}`);
+      this.activity.inform(`Build ${project.name} to look up ${hex}`);
       return;
     }
     let frames: Frame[];
@@ -157,12 +159,14 @@ export class Symbolizer implements vscode.Disposable {
     } catch (error) {
       this.tool = undefined;
       this.log.error(`${ADDR2LINE}: ${String(error)}`);
-      void vscode.window.showErrorMessage(`Could not look up ${hex}: ${String(error)}`);
+      this.activity.fail(`Couldn't look up ${hex}`, String(error), () => {
+        this.log.show();
+      });
       return;
     }
     const known = frames.filter((frame) => frame.function !== UNKNOWN || frame.file !== UNKNOWN);
     if (known.length === 0) {
-      void vscode.window.showInformationMessage(`${hex} is not in ${path.basename(elf)}`);
+      this.activity.inform(`${hex} is not in ${path.basename(elf)}`);
       return;
     }
     const frame =
@@ -187,7 +191,8 @@ export class Symbolizer implements vscode.Disposable {
   private async open(project: Project, frame: Frame, hex: string): Promise<void> {
     const file = path.resolve(project.root.fsPath, frame.file);
     if (frame.file === UNKNOWN || (await modified(file)) === undefined) {
-      void vscode.window.showInformationMessage(
+      this.activity.inform(
+        `${hex} is in ${frame.function}`,
         `${hex}: ${frame.function} (${path.basename(frame.file)}:${String(frame.line)}), outside the project`,
       );
       return;

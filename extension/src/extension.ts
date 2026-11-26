@@ -5,6 +5,7 @@
  */
 
 import * as vscode from "vscode";
+import { Activity } from "./activity";
 import { Bootstrap } from "./bootstrap";
 import { BrainInfo } from "./brain";
 import { BuildOutput } from "./build";
@@ -29,14 +30,15 @@ const DOCS_URL = "https://sub1inear.github.io/bromine-os/docs/";
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const log = vscode.window.createOutputChannel(OUTPUT_NAME, { log: true });
   const cli = new Cli(log);
-  const bootstrap = new Bootstrap(context.globalStorageUri, cli, log);
+  const activity = new Activity();
+  const bootstrap = new Bootstrap(context.globalStorageUri, cli, activity, log);
   void bootstrap.start();
-  const projects = new Projects(context.workspaceState, log);
+  const projects = new Projects(context.workspaceState, activity, log);
   const devices = new Devices(cli, () => bootstrap.cliReady());
   const output = new BuildOutput();
   const brain = new BrainInfo(cli, devices);
   const crashes = new CrashLog(context.workspaceState, projects);
-  const terminal = new BrainTerminal(cli, bootstrap, projects, devices, crashes);
+  const terminal = new BrainTerminal(cli, bootstrap, projects, devices, crashes, activity);
   const commands = new Commands(
     cli,
     bootstrap,
@@ -49,10 +51,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       },
       openTerminal: () => terminal.open(),
     },
+    activity,
     log,
   );
   const intelliSense = new IntelliSense(projects, (project) => commands.buildProject(project), log);
   context.subscriptions.push(
+    activity,
     log,
     projects,
     devices,
@@ -62,7 +66,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     commands,
     intelliSense,
     terminal,
-    new Symbolizer(cli, bootstrap, projects, log),
+    new Symbolizer(cli, bootstrap, projects, activity, log),
     new Tasks(cli, bootstrap, projects),
     ...terminal.register(),
     vscode.commands.registerCommand("bromine.showOutput", () => {
@@ -76,20 +80,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       vscode.env.openExternal(vscode.Uri.parse(DOCS_URL)),
     ),
     ...commands.register(),
-    ...createViews(projects, devices, commands, {
-      workspace: context.workspaceState,
-      global: context.globalState,
-    }),
-    new Dashboard(
-      context.extensionUri,
-      cli,
-      bootstrap,
-      projects,
-      devices,
-      brain,
-      crashes,
-      commands,
-    ),
+    ...createViews(projects, devices),
+    new Dashboard(context.extensionUri, projects, devices, brain, crashes, commands),
     new Catalog(context.extensionUri, cli, bootstrap, projects),
     new ProjectEditor(context.extensionUri, projects),
   );

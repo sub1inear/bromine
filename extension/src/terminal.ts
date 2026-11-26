@@ -5,6 +5,7 @@
  */
 
 import * as vscode from "vscode";
+import type { Activity } from "./activity";
 import type { Bootstrap } from "./bootstrap";
 import type { Cli, CliRecord, Session } from "./cli";
 import type { CrashLog } from "./crashes";
@@ -177,6 +178,7 @@ export class BrainTerminal implements vscode.Disposable {
     private readonly projects: Projects,
     private readonly devices: Devices,
     private readonly crashes: CrashLog,
+    private readonly activity: Activity,
   ) {}
 
   register(): vscode.Disposable[] {
@@ -203,8 +205,9 @@ export class BrainTerminal implements vscode.Disposable {
     this.current = undefined;
     await this.bootstrap.ready();
     if ((await this.devices.ports(USER_PORTS)).length === 0) {
-      void vscode.window.showWarningMessage(
-        "No V5 connected. Plug in a brain or controller with USB, then open the terminal again.",
+      this.activity.inform(
+        "No V5 connected",
+        "Plug in a brain or controller with USB, then open the terminal again.",
       );
       return;
     }

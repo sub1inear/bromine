@@ -8,13 +8,21 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import type { Activity } from "./activity";
 import type { Bootstrap } from "./bootstrap";
 import type { BuildOutput } from "./build";
 import type { Cli, CliRecord, RunOutcome } from "./cli";
 import { isSlotRef, nodePort } from "./brain";
 import type { Devices } from "./device";
 import type { Project, Projects, Template } from "./project";
-import { BROMINE_ORIGIN, isBromine, KERNEL, LIBLVGL } from "./protocol";
+import {
+  BROMINE_ORIGIN,
+  isBromine,
+  KERNEL,
+  LIBLVGL,
+  ROBOT_NAME_LIMIT,
+  TEAM_NUMBER_LIMIT,
+} from "./protocol";
 import {
   isTemplateRef,
   parseUpgrades,
@@ -26,12 +34,8 @@ import {
   templateSpec,
 } from "./templates";
 
-const SHOW_OUTPUT = "Show Output";
-const STATUS_TIMEOUT = 5000;
 const PERCENT = 100;
 const CAPTURE_FILE = "capture.png";
-const TEAM_NUMBER_LIMIT = 7;
-const ROBOT_NAME_LIMIT = 16;
 const END_OF_OPTIONS = "--";
 const DEFAULT_TARGET = "v5";
 const TARGETS = [DEFAULT_TARGET, "cortex"];
@@ -56,19 +60,26 @@ export interface CommandHooks {
   readonly openTerminal: () => Promise<void>;
 }
 
-interface TaskOptions {
-  readonly project?: Project;
-  readonly build?: boolean;
-}
-
 interface Variable {
   readonly key: string;
   readonly title: string;
   readonly limit: number;
 }
 
-const TEAM_NUMBER: Variable = { key: "teamnumber", title: "Team Number", limit: TEAM_NUMBER_LIMIT };
-const ROBOT_NAME: Variable = { key: "robotname", title: "Robot Name", limit: ROBOT_NAME_LIMIT };
+const TEAM_NUMBER: Variable = { key: "teamnumber", title: "Team number", limit: TEAM_NUMBER_LIMIT };
+const ROBOT_NAME: Variable = { key: "robotname", title: "Robot name", limit: ROBOT_NAME_LIMIT };
+
+function variableValue(node: unknown): string | undefined {
+  if (typeof node !== "object" || node === null || !("value" in node)) {
+    return undefined;
+  }
+  return typeof node.value === "string" ? node.value.trim() : undefined;
+}
+
+interface TaskOptions {
+  readonly project?: Project;
+  readonly build?: boolean;
+}
 
 function progressMessage(title: string, record: CliRecord & { type: "progress" }): string {
   const verb = title.split(" ", 1)[0] ?? "";
@@ -110,10 +121,6 @@ export function usesProsKernel(project: Project): boolean {
   return kernel !== undefined && !isBromine(kernel);
 }
 
-function done(message: string): void {
-  vscode.window.setStatusBarMessage(`$(check) ${message}`, STATUS_TIMEOUT);
-}
-
 export class Commands implements vscode.Disposable {
   private busy: string | undefined;
   private readonly busyChanged = new vscode.EventEmitter<void>();
@@ -126,6 +133,7 @@ export class Commands implements vscode.Disposable {
     private readonly output: BuildOutput,
     private readonly devices: Devices,
     private readonly hooks: CommandHooks,
+    private readonly activity: Activity,
     private readonly log: vscode.LogOutputChannel,
   ) {}
 
@@ -157,10 +165,11 @@ export class Commands implements vscode.Disposable {
       "bromine.removeProgram": (node) =>
         isSlotRef(node) ? this.removeProgram(node.slot, node.port) : Promise.resolve(),
       "bromine.capture": (node) => this.capture(nodePort(node)),
-      "bromine.setTeamNumber": (node) => this.setVariable(TEAM_NUMBER, nodePort(node)),
-      "bromine.setRobotName": (node) => this.setVariable(ROBOT_NAME, nodePort(node)),
+      "bromine.setTeamNumber": (node) =>
+        this.setVariable(TEAM_NUMBER, variableValue(node), nodePort(node)),
+      "bromine.setRobotName": (node) =>
+        this.setVariable(ROBOT_NAME, variableValue(node), nodePort(node)),
       "bromine.doctor": () => this.guard("Check Installation", () => this.doctor()),
-      "bromine.infoProject": () => this.info(),
       "bromine.upgradeProject": () =>
         this.withProject("Upgrade Project", (project) => this.upgrade(project)),
       "bromine.resetConductor": () => this.resetConductor(),
@@ -189,13 +198,8 @@ export class Commands implements vscode.Disposable {
     return this.guard("Build", () => this.build(project));
   }
 
-  switchProject(project: Project): Promise<void> {
-    return this.guard("Switch to Bromine kernel", () => this.switchKernel(project));
-  }
-
   private async guard(title: string, action: () => Promise<unknown>): Promise<void> {
     if (this.busy) {
-      void vscode.window.showInformationMessage(`Wait for ${this.busy} to finish first.`);
       return;
     }
     this.busy = title;
@@ -219,12 +223,19 @@ export class Commands implements vscode.Disposable {
     args: readonly string[],
     options: TaskOptions = {},
   ): Promise<RunOutcome | undefined> {
-    const outcome = await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Notification, title, cancellable: true },
-      async (progress, token) => {
+    const show = (): void => {
+      if (options.build) {
+        this.output.show();
+      } else {
+        this.log.show();
+      }
+    };
+    const outcome = await this.activity.run(
+      title,
+      async (report, token) => {
         const onRecord = (record: CliRecord): void => {
           if (record.type === "progress") {
-            progress.report({ message: progressMessage(title, record) });
+            report(progressMessage(title, record));
           } else if (record.type === "output") {
             if (options.build) {
               this.output.line(record.text);
@@ -240,23 +251,14 @@ export class Commands implements vscode.Disposable {
         });
         return token.isCancellationRequested ? undefined : run;
       },
+      show,
     );
     if (!outcome) {
       return undefined;
     }
     if (outcome.code !== 0) {
       const detail = outcome.errors.at(-1) ?? `exited with code ${String(outcome.code)}`;
-      void vscode.window
-        .showErrorMessage(`${title} failed: ${detail}`, SHOW_OUTPUT)
-        .then((choice) => {
-          if (choice === SHOW_OUTPUT) {
-            if (options.build) {
-              this.output.show();
-            } else {
-              this.log.show();
-            }
-          }
-        });
+      this.activity.fail(`${this.busy ?? title} failed`, detail, show);
       return undefined;
     }
     return outcome;
@@ -290,14 +292,14 @@ export class Commands implements vscode.Disposable {
   private async build(project: Project): Promise<boolean> {
     const outcome = await this.make(project, `Building ${project.name}`, []);
     if (outcome) {
-      done(`Built ${project.name}`);
+      this.activity.succeed(`Built ${project.name}`);
     }
     return outcome !== undefined;
   }
 
   private async clean(project: Project): Promise<void> {
     if (await this.make(project, `Cleaning ${project.name}`, ["clean"])) {
-      done(`Cleaned ${project.name}`);
+      this.activity.succeed(`Cleaned ${project.name}`);
     }
   }
 
@@ -308,7 +310,7 @@ export class Commands implements vscode.Disposable {
     }
     const args = ["upload", project.root.fsPath, ...port];
     if (await this.task(`Uploading ${project.name}`, args, { project })) {
-      done(`Uploaded ${project.name}`);
+      this.activity.succeed(`Uploaded ${project.name}`);
       this.hooks.deviceChanged(port[0]);
       if (vscode.workspace.getConfiguration(SECTION).get<boolean>(TERMINAL_SETTING, false)) {
         void this.hooks.openTerminal();
@@ -323,7 +325,7 @@ export class Commands implements vscode.Disposable {
     }
     const args = ["v5", "run", String(slot), ...port];
     if (await this.task(`Running slot ${String(slot)}`, args)) {
-      done(`Running slot ${String(slot)}`);
+      this.activity.succeed(`Running slot ${String(slot)}`);
     }
   }
 
@@ -333,7 +335,7 @@ export class Commands implements vscode.Disposable {
       return;
     }
     if (await this.task("Stopping program", ["v5", "stop", ...port])) {
-      done("Stopped program");
+      this.activity.succeed("Stopped program");
     }
   }
 
@@ -350,7 +352,7 @@ export class Commands implements vscode.Disposable {
     await this.guard("Remove Program", async () => {
       const args = ["v5", "rm-program", String(slot), node];
       if (await this.task(`Removing slot ${String(slot)}`, args)) {
-        done(`Removed slot ${String(slot)}`);
+        this.activity.succeed(`Removed slot ${String(slot)}`);
         this.hooks.deviceChanged(node);
       }
     });
@@ -359,9 +361,12 @@ export class Commands implements vscode.Disposable {
   private async doctor(): Promise<void> {
     const project = this.projects.active;
     const args = ["doctor", ...(project ? ["--project", project.root.fsPath] : [])];
-    const outcome = await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Notification, title: "Checking installation" },
-      () => this.cli.run(args),
+    const outcome = await this.activity.run(
+      "Checking installation",
+      (_report, token) => this.cli.run(args, { token }),
+      () => {
+        this.log.show();
+      },
     );
     const rows: unknown = outcome.results.get(DOCTOR_KIND);
     const items = (Array.isArray(rows) ? (rows as unknown[]) : []).flatMap((row) => {
@@ -383,9 +388,9 @@ export class Commands implements vscode.Disposable {
       ];
     });
     if (items.length === 0) {
-      void vscode.window.showErrorMessage(
-        `Check Installation failed: ${outcome.errors.at(-1) ?? "no report"}`,
-      );
+      this.activity.fail("Check Installation failed", outcome.errors.at(-1) ?? "no report", () => {
+        this.log.show();
+      });
       return;
     }
     await vscode.window.showQuickPick(items, {
@@ -419,23 +424,15 @@ export class Commands implements vscode.Disposable {
     });
   }
 
-  private async setVariable(variable: Variable, node?: string): Promise<void> {
-    const value = await vscode.window.showInputBox({
-      title: `Set ${variable.title}`,
-      prompt: `Up to ${String(variable.limit)} characters`,
-      validateInput: (text) => {
-        if (!text) {
-          return `Enter a ${variable.title.toLowerCase()}`;
-        }
-        return Array.from(text).length > variable.limit
-          ? `At most ${String(variable.limit)} characters`
-          : undefined;
-      },
-    });
-    if (!value) {
+  private async setVariable(
+    variable: Variable,
+    value: string | undefined,
+    node?: string,
+  ): Promise<void> {
+    if (!value || Array.from(value).length > variable.limit) {
       return;
     }
-    await this.guard(`Set ${variable.title}`, async () => {
+    await this.guard(`Set ${variable.title.toLowerCase()}`, async () => {
       const port = await this.port(node);
       if (!port) {
         return;
@@ -443,22 +440,9 @@ export class Commands implements vscode.Disposable {
       const args = ["v5", "set-variable", variable.key, END_OF_OPTIONS, value, ...port];
       if (await this.task(`Setting ${variable.title.toLowerCase()}`, args)) {
         this.hooks.deviceChanged(port[0]);
-        void vscode.window.showInformationMessage(`${variable.title} set to ${value}`);
+        this.activity.succeed(`${variable.title} set to ${value}`);
       }
     });
-  }
-
-  private async info(): Promise<void> {
-    const project = this.projects.require();
-    if (!project) {
-      return;
-    }
-    const templates = project.templates
-      .map((template) => `${template.name} ${template.version}`)
-      .join(", ");
-    await vscode.window.showInformationMessage(
-      `${project.name} (${project.target}): ${templates || "no templates"}`,
-    );
   }
 
   private async upgrade(project: Project): Promise<void> {
@@ -473,7 +457,7 @@ export class Commands implements vscode.Disposable {
     }
     const available = parseUpgrades(report.results.get(PROJECT_REPORT));
     if (available.length === 0) {
-      void vscode.window.showInformationMessage(`${project.name} is up to date`);
+      this.activity.succeed(`${project.name} is up to date`);
       return;
     }
     const list = available.map((upgrade) => `${upgrade.name} ${upgrade.version}`).join(", ");
@@ -492,7 +476,7 @@ export class Commands implements vscode.Disposable {
       })
     ) {
       await this.projects.refresh();
-      void vscode.window.showInformationMessage(`Upgraded ${project.name} to ${list}`);
+      this.activity.succeed(`Upgraded ${project.name} to ${list}`);
     }
   }
 
@@ -523,7 +507,7 @@ export class Commands implements vscode.Disposable {
     }
     await this.guard("Add Depot", async () => {
       if (await this.task(`Adding ${name}`, ["conductor", "add-depot", name, url.trim()])) {
-        done(`Added depot ${name}`);
+        this.activity.succeed(`Added depot ${name}`);
         await vscode.commands.executeCommand("bromine.refreshTemplates");
       }
     });
@@ -545,7 +529,7 @@ export class Commands implements vscode.Disposable {
     }
     await this.guard("Reset Conductor", async () => {
       if (await this.task("Resetting conductor", ["conductor", "reset", "--force"])) {
-        void vscode.window.showInformationMessage("Conductor reset");
+        this.activity.succeed("Conductor reset");
       }
     });
   }
@@ -618,13 +602,11 @@ export class Commands implements vscode.Disposable {
   }
 
   private fetchTemplates(target: string, name?: string) {
-    return vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Notification, title: "Fetching templates" },
-      () =>
-        queryTemplates(this.cli, target, name ? { name } : {}).catch((error: unknown) => {
-          this.log.warn(`Could not list templates: ${String(error)}`);
-          return [];
-        }),
+    return this.activity.run("Fetching templates", () =>
+      queryTemplates(this.cli, target, name ? { name } : {}).catch((error: unknown) => {
+        this.log.warn(`Could not list templates: ${String(error)}`);
+        return [];
+      }),
     );
   }
 
@@ -663,14 +645,14 @@ export class Commands implements vscode.Disposable {
     ];
     if (await this.task(`Installing ${spec}`, args, { project })) {
       await this.projects.refresh();
-      done(`Installed ${spec} in ${project.name}`);
+      this.activity.succeed(`Installed ${spec} in ${project.name}`);
     }
   }
 
   private async pickTemplate(project: Project): Promise<TemplateRef | undefined> {
     const rows = await this.fetchTemplates(project.target);
     if (rows.length === 0) {
-      void vscode.window.showInformationMessage(`No ${project.target} templates found`);
+      this.activity.inform(`No ${project.target} templates found`);
       return undefined;
     }
     const picked = await vscode.window.showQuickPick(
@@ -722,14 +704,14 @@ export class Commands implements vscode.Disposable {
     const args = ["conductor", "uninstall", "--project", project.root.fsPath, template.name];
     if (await this.task(`Uninstalling ${template.name}`, args, { project })) {
       await this.projects.refresh();
-      done(`Uninstalled ${template.name} from ${project.name}`);
+      this.activity.succeed(`Uninstalled ${template.name} from ${project.name}`);
     }
   }
 
   private async switchKernel(project: Project): Promise<void> {
     const targets = project.templates.filter(switchable);
     if (!targets.some((template) => template.name === KERNEL)) {
-      void vscode.window.showInformationMessage(`${project.name} already uses the Bromine kernel.`);
+      this.activity.succeed(`${project.name} already uses the Bromine kernel`);
       return;
     }
     const names = targets.map((template) => template.name).join(" and ");
@@ -751,8 +733,9 @@ export class Commands implements vscode.Disposable {
       return found ? [found] : [];
     });
     if (!replacements.some((template) => template.name === KERNEL)) {
-      void vscode.window.showErrorMessage(
-        "Couldn't find the Bromine kernel. Check your internet connection and refresh the Templates view.",
+      this.activity.fail(
+        "Couldn't find the Bromine kernel",
+        "Check your internet connection and refresh the Templates view.",
       );
       return;
     }
@@ -775,13 +758,6 @@ export class Commands implements vscode.Disposable {
       }
     }
     await this.projects.refresh();
-    const upload = "Build & Upload";
-    void vscode.window
-      .showInformationMessage(`${project.name} now uses the Bromine kernel.`, upload)
-      .then((picked) => {
-        if (picked === upload) {
-          void vscode.commands.executeCommand("bromine.buildUpload");
-        }
-      });
+    this.activity.succeed(`${project.name} now uses the Bromine kernel`);
   }
 }
