@@ -179,9 +179,18 @@ impl Device {
         packet: impl Encode + Clone,
         timeout: Duration,
     ) -> Result<R> {
+        self.exchange_with(packet, timeout, RETRIES)
+    }
+
+    fn exchange_with<R: Decode + CheckHeader>(
+        &mut self,
+        packet: impl Encode + Clone,
+        timeout: Duration,
+        retries: usize,
+    ) -> Result<R> {
         let connection = &mut self.connection;
         self.runtime
-            .block_on(connection.handshake::<R>(timeout, RETRIES, packet))
+            .block_on(connection.handshake::<R>(timeout, retries, packet))
             .map_err(|error| anyhow!("communicating with the V5 on {}: {error}", self.port))
     }
 
@@ -458,9 +467,23 @@ impl Device {
     }
 
     fn finish_transfer(&mut self, after: FileExitAction, timeout: Duration) -> Result<()> {
-        let reply: FileTransferExitReplyPacket =
-            self.exchange(FileTransferExitPacket::new(after), timeout)?;
-        acked(reply.payload)
+        let mut last_error = None;
+        for attempt in 0..=RETRIES {
+            match self.exchange_with::<FileTransferExitReplyPacket>(
+                FileTransferExitPacket::new(after),
+                timeout,
+                0,
+            ) {
+                Ok(reply) => {
+                    return match reply.payload {
+                        Err(Cdc2Ack::NackUninitializedTransfer) if attempt > 0 => Ok(()),
+                        payload => acked(payload),
+                    };
+                }
+                Err(error) => last_error = Some(error),
+            }
+        }
+        Err(last_error.unwrap_or_else(|| anyhow!("no reply to the file transfer exit")))
     }
 
     pub fn capture_screen(&mut self, progress: &mut dyn FnMut(u64, u64)) -> Result<Vec<u8>> {
