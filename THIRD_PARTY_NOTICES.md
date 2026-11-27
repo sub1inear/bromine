@@ -30,10 +30,10 @@ contains or is derived from the following third-party code:
 - [FreeRTOS-Kernel](https://github.com/FreeRTOS/FreeRTOS-Kernel) V11.3.3,
   Copyright (C) Amazon.com, Inc. or its affiliates, MIT licensed. Included
   unmodified as a submodule at [kernel/freertos/](kernel/freertos/).
-- [Doxygen Awesome](https://github.com/jothepro/doxygen-awesome-css) v2.5.0,
-  Copyright (c) 2021 - 2023 jothepro, MIT licensed. Included unmodified as a
-  submodule at [site/docs/doxygen-awesome-css/](site/docs/doxygen-awesome-css/)
-  and used as the stylesheet of the documentation site.
+- [m.css](https://github.com/mosra/m.css), Copyright (c) 2017-2025 Vladimír
+  Vondruš and contributors, MIT licensed. Included unmodified as a submodule
+  at [site/docs/m.css/](site/docs/m.css/); its Doxygen theme generates the
+  documentation site and its stylesheet is published with it.
 - [pros-vsc](https://github.com/purduesigbots/pros-vsc), Copyright (c) Purdue
   University ACM SIGBots, licensed under the
   [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/). The `project.pros`

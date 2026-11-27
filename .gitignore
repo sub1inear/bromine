@@ -31,5 +31,6 @@ extension/LICENSE
 
 # Docs site
 site/docs/html/
+site/docs/xml/
 kernel/template/
 kernel/liblvgl/template/
