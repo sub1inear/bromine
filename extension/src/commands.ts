@@ -522,8 +522,7 @@ export class Commands implements vscode.Disposable {
       "Reset Conductor?",
       {
         modal: true,
-        detail:
-          "This deletes every depot and downloaded template. Creating a project afterwards needs an internet connection.",
+        detail: "This will delete all depots/templates.",
       },
       confirm,
     );
@@ -695,9 +694,7 @@ export class Commands implements vscode.Disposable {
       `Uninstall ${template.name} from ${project.name}?`,
       {
         modal: true,
-        ...(template.name === KERNEL
-          ? { detail: "The project won't build without a kernel." }
-          : {}),
+        ...(template.name === KERNEL ? { detail: "A kernel is necessary to build projects." } : {}),
       },
       confirm,
     );
@@ -723,7 +720,7 @@ export class Commands implements vscode.Disposable {
       `Switch ${project.name} to the Bromine kernel?`,
       {
         modal: true,
-        detail: `Bromine replaces the ${names} files in firmware/ and include/pros/. Your code in src/ does not change. To go back, install the PROS kernel from the Templates view.`,
+        detail: `Bromine replaces the ${names} files in firmware/ and include/pros/. Your code in src/ does not change.`,
       },
       confirm,
     );

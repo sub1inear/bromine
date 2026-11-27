@@ -13,6 +13,7 @@ const WEBVIEW = "webview";
 const CODICONS = "codicons";
 const CODICON_CSS = "codicon.css";
 const STYLE = "style.css";
+const LOGOS = "logos";
 const NONCE_BYTES = 16;
 const COMMAND_PREFIX = "bromine.";
 const HTTPS = "https";
@@ -24,6 +25,12 @@ export function webviewOptions(extension: vscode.Uri): vscode.WebviewOptions {
     enableScripts: true,
     localResourceRoots: [vscode.Uri.joinPath(extension, DIST)],
   };
+}
+
+export function logoUri(webview: vscode.Webview, extension: vscode.Uri, logo: string): string {
+  return webview
+    .asWebviewUri(vscode.Uri.joinPath(extension, DIST, LOGOS, `${logo}.png`))
+    .toString();
 }
 
 export function webviewHtml(

@@ -8,47 +8,68 @@ import * as vscode from "vscode";
 import type { Bootstrap } from "./bootstrap";
 import type { Cli } from "./cli";
 import type { Projects } from "./project";
-import { type CatalogEntry, type CatalogState, isBromine, KERNEL, LIBLVGL } from "./protocol";
-import { isMessage, openLink, post, runCommand, webviewHtml, webviewOptions } from "./webview";
+import {
+  type CatalogEntry,
+  type CatalogState,
+  isBromine,
+  KERNEL,
+  LIBLVGL,
+  type Versioned,
+} from "./protocol";
+import {
+  isMessage,
+  logoUri,
+  openLink,
+  post,
+  runCommand,
+  webviewHtml,
+  webviewOptions,
+} from "./webview";
 
 const VIEW_ID = "bromine.templates";
 const QUERY_KIND = "template-query";
 export const PROJECT_REPORT = "project-report";
 const DEFAULT_TARGET = "v5";
 const ORIGIN_OPTION = "origin";
+const BROMINE_LOGO = "bromine";
+const PROS_LOGO = "pros";
 
 interface Known {
   readonly description: string;
   readonly homepage: string;
+  readonly logo?: string;
 }
 
 const KNOWN: Readonly<Record<string, Known>> = {
   [KERNEL]: {
-    description: "The PROS API on FreeRTOS, with the startup code your program needs.",
+    description: "Rewritten PROS kernel and API",
     homepage: "https://github.com/sub1inear/bromine-os",
   },
   [LIBLVGL]: {
-    description: "LVGL graphics for the brain screen. LLEMU and screen code need it.",
+    description: "Light and Versatile Graphics Library",
     homepage: "https://github.com/sub1inear/bromine-os",
+    logo: "lvgl",
   },
   LemLib: {
-    description: "Odometry, PID, motion profiling and path following.",
+    description: "An easy to use and feature-rich PROS template for the Vex V5",
     homepage: "https://github.com/LemLib/LemLib",
+    logo: "lemlib",
   },
   "EZ-Template": {
-    description: "Drive code with PID tuning and an autonomous selector.",
+    description:
+      "Simple plug-and-play PROS template that handles drive base functions for VEX robots",
     homepage: "https://github.com/EZ-Robotics/EZ-Template",
   },
   robodash: {
-    description: "Brain screen tools, such as an autonomous selector and a console.",
+    description: "A GUI toolkit for PROS 4",
     homepage: "https://github.com/unwieldycat/robodash",
   },
   ARMS: {
-    description: "Chassis control using odometry and PID. Comes with an autonomous selector.",
+    description: "The ARMS library packaged for easy distribution with PROS",
     homepage: "https://github.com/purduesigbots/ARMS",
   },
   okapilib: {
-    description: "Motion control and chassis models, plus signal filters.",
+    description: "A PROS library for programming VEX robots",
     homepage: "https://github.com/OkapiLib/OkapiLib",
   },
 };
@@ -155,6 +176,13 @@ export async function queryTemplates(
   return Array.isArray(data) ? data.flatMap(templateRow) : [];
 }
 
+function kernelLogo(template: Versioned | undefined): string | undefined {
+  if (!template) {
+    return undefined;
+  }
+  return isBromine(template) ? BROMINE_LOGO : PROS_LOGO;
+}
+
 function compareNames(a: string, b: string): number {
   const rank = (name: string): number => [KERNEL, LIBLVGL].indexOf(name) >>> 0;
   return rank(a) - rank(b) || a.localeCompare(b, undefined, { sensitivity: "base" });
@@ -254,10 +282,12 @@ export class Catalog implements vscode.WebviewViewProvider, vscode.Disposable {
         .sort((a, b) => Number(isBromine(b)) - Number(isBromine(a)));
       const installed = project?.templates.find((template) => template.name === name);
       const known = KNOWN[name];
+      const logo = name === KERNEL ? kernelLogo(installed ?? versions[0]) : known?.logo;
       return {
         name,
         versions,
         ...(known ?? {}),
+        ...(logo && this.view ? { logo: logoUri(this.view.webview, this.extension, logo) } : {}),
         ...(installed ? { installed } : {}),
       };
     });

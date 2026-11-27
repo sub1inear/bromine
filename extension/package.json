@@ -1,7 +1,7 @@
 {
   "name": "bromine",
   "displayName": "Bromine",
-  "description": "Build PROS projects with Bromine OS and upload them to a VEX V5",
+  "description": "Build and upload PROS projects with a rewritten kernel and extension",
   "version": "0.0.1",
   "publisher": "sublinear",
   "repository": {
@@ -49,22 +49,22 @@
           "type": "string",
           "default": "",
           "scope": "machine-overridable",
-          "markdownDescription": "Path to a `bromine` executable to use instead of the one the extension manages."
+          "markdownDescription": "Path to a custom CLI executable."
         },
         "bromine.configureIntelliSense": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Set the C/C++ extension's `C_Cpp.default.compileCommands` to the project's `compile_commands.json`, add new source files to it, and offer to build when it's missing. clangd finds the file on its own."
+          "markdownDescription": "Configure the C/C++ extension to use `compile_commands.json`; clangd works automatically."
         },
         "bromine.build.saveFiles": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Save the project's modified files before building."
+          "markdownDescription": "Save project files before uploading."
         },
         "bromine.upload.openTerminal": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Open the brain terminal after a successful upload."
+          "markdownDescription": "Auto-open terminal after uploading."
         }
       }
     },
@@ -136,7 +136,8 @@
       {
         "command": "bromine.resetConductor",
         "title": "Reset Conductor",
-        "category": "Bromine"
+        "category": "Bromine",
+        "icon": "$(discard)"
       },
       {
         "command": "bromine.newProject",
@@ -181,12 +182,14 @@
       {
         "command": "bromine.welcome",
         "title": "Get Started",
-        "category": "Bromine"
+        "category": "Bromine",
+        "icon": "$(rocket)"
       },
       {
         "command": "bromine.openDocs",
         "title": "Open Documentation",
-        "category": "Bromine"
+        "category": "Bromine",
+        "icon": "$(book)"
       },
       {
         "command": "bromine.removeProgram",
@@ -257,12 +260,12 @@
       {
         "id": "bromine.start",
         "title": "Get started with Bromine",
-        "description": "Build PROS projects and upload them to a V5. The extension downloads the Bromine CLI and the Arm toolchain the first time it needs them.",
+        "description": "Build and upload PROS projects with a rewritten kernel and extension.",
         "steps": [
           {
             "id": "newProject",
             "title": "Create a project",
-            "description": "Bromine uses the PROS project format, so the projects you already have open without changes.\n[New Project](command:bromine.newProject)",
+            "description": "Bromine is compatible with all PROS projects.\n[New Project](command:bromine.newProject)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
@@ -275,7 +278,7 @@
           {
             "id": "switchKernel",
             "title": "Move a PROS project to Bromine",
-            "description": "Projects made with PROS keep the PROS kernel until you switch. Open the kernel in the Templates view and click Switch to Bromine Kernel, which replaces the files in firmware/ and include/pros/ without touching your code.\n[Open Templates](command:bromine.templates.focus)",
+            "description": "Bromine doesn't change PROS projects. To switch, click Switch to Bromine Kernel after opening the kernel in the Templates view.\n[Open Templates](command:bromine.templates.focus)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
@@ -287,7 +290,7 @@
           {
             "id": "buildUpload",
             "title": "Build and upload",
-            "description": "Plug in a brain or controller with USB, then click Build & Upload in the Bromine sidebar.\n[Build & Upload](command:bromine.buildUpload)",
+            "description": "Connect a brain or controller and then click Build & Upload.\n[Build & Upload](command:bromine.buildUpload)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
@@ -300,7 +303,7 @@
           {
             "id": "terminal",
             "title": "Open the brain terminal",
-            "description": "See what your program prints, and type input to it.\n[Open Brain Terminal](command:bromine.terminal)",
+            "description": "Communicate with your program.\n[Open Brain Terminal](command:bromine.terminal)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
@@ -312,7 +315,7 @@
           {
             "id": "devices",
             "title": "Manage the brain",
-            "description": "The Brain view in the Bromine sidebar lists the programs on the brain. You can run or remove them and take a screenshot there.\n[Open the Brain View](command:bromine.device.focus)",
+            "description": "The Brain view lists programs; from here, you can run, remove, or screenshot them.\n[Open the Brain View](command:bromine.device.focus)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
@@ -324,7 +327,7 @@
           {
             "id": "crashes",
             "title": "Find where a program crashed",
-            "description": "When a program crashes, the brain terminal prints the addresses where it happened. Click one, in the terminal or in the sidebar, to open that line of code.\n[Go to Address](command:bromine.symbolize)",
+            "description": "Click the addresses that a crashed program prints to jump to it in the code.\n[Go to Address](command:bromine.symbolize)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
@@ -337,7 +340,7 @@
           {
             "id": "templates",
             "title": "Add libraries",
-            "description": "Search the Templates view for libraries such as LemLib or EZ-Template and install them into the project.\n[Browse Templates](command:bromine.templates.focus)",
+            "description": "Search the Templates view and click Install to add new templates.\n[Browse Templates](command:bromine.templates.focus)",
             "media": {
               "image": "assets/icon.png",
               "altText": "Bromine"
@@ -497,22 +500,22 @@
         {
           "command": "bromine.symbolize",
           "when": "view == bromine.project && bromine.hasProject",
-          "group": "1_project@1"
+          "group": "navigation@3"
         },
         {
           "command": "bromine.doctor",
           "when": "view == bromine.project",
-          "group": "2_help@1"
+          "group": "navigation@4"
         },
         {
           "command": "bromine.welcome",
           "when": "view == bromine.project",
-          "group": "2_help@2"
+          "group": "navigation@5"
         },
         {
           "command": "bromine.openDocs",
           "when": "view == bromine.project",
-          "group": "2_help@3"
+          "group": "navigation@6"
         },
         {
           "command": "bromine.refreshDevices",
@@ -527,22 +530,22 @@
         {
           "command": "bromine.refreshTemplates",
           "when": "view == bromine.templates",
-          "group": "navigation@1"
+          "group": "navigation@2"
         },
         {
           "command": "bromine.upgradeProject",
           "when": "view == bromine.templates && bromine.hasProject",
-          "group": "navigation@0"
+          "group": "navigation@1"
         },
         {
           "command": "bromine.addDepot",
           "when": "view == bromine.templates",
-          "group": "navigation@2"
+          "group": "navigation@3"
         },
         {
           "command": "bromine.resetConductor",
           "when": "view == bromine.templates",
-          "group": "1_conductor@1"
+          "group": "navigation@4"
         }
       ]
     },
@@ -632,7 +635,7 @@
     "lint": "eslint src",
     "format": "prettier --write src esbuild.mjs eslint.config.mjs pin-cli.mjs",
     "pin-cli": "node pin-cli.mjs",
-    "vsix": "node -e \"require('node:fs').copyFileSync('../LICENSE', 'LICENSE')\" && vsce package --no-dependencies",
+    "vsix": "node -e \"for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) require('node:fs').copyFileSync('../' + f, f)\" && vsce package --no-dependencies",
     "publish-marketplace": "vsce publish --no-dependencies --packagePath",
     "publish-open-vsx": "ovsx publish --no-dependencies --packagePath"
   },

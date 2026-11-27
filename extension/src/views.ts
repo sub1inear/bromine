@@ -27,15 +27,6 @@ export function createViews(projects: Projects, devices: Devices): vscode.Dispos
   );
   device.name = "Bromine Brain";
   device.command = "bromine.device.focus";
-  const upload = vscode.window.createStatusBarItem(
-    "bromine.buildUpload",
-    vscode.StatusBarAlignment.Left,
-    STATUS_PRIORITY - 2,
-  );
-  upload.name = "Bromine Build & Upload";
-  upload.text = "$(cloud-upload)";
-  upload.tooltip = "Build & Upload";
-  upload.command = "bromine.buildUpload";
   let watching: vscode.Disposable | undefined;
 
   const updateDevice = (): void => {
@@ -62,7 +53,6 @@ export function createViews(projects: Projects, devices: Devices): vscode.Dispos
       watching?.dispose();
       watching = undefined;
       project.hide();
-      upload.hide();
       void vscode.commands.executeCommand("setContext", USES_PROS_KERNEL, false);
       updateDevice();
       return;
@@ -74,7 +64,6 @@ export function createViews(projects: Projects, devices: Devices): vscode.Dispos
         ? `${active.root.fsPath}\nClick to switch projects`
         : active.root.fsPath;
     project.show();
-    upload.show();
     void vscode.commands.executeCommand("setContext", USES_PROS_KERNEL, usesProsKernel(active));
     updateDevice();
   };
@@ -83,7 +72,7 @@ export function createViews(projects: Projects, devices: Devices): vscode.Dispos
   return [
     projects.onDidChange(update),
     devices.onDidChange(updateDevice),
-    vscode.Disposable.from(project, device, upload),
+    vscode.Disposable.from(project, device),
     new vscode.Disposable(() => {
       watching?.dispose();
     }),

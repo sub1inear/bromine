@@ -224,8 +224,6 @@ a:hover,
     white-space: nowrap;
 }
 
-.card-actions,
-.subheader-actions,
 .item-actions {
     display: inline-flex;
     margin-left: auto;
@@ -514,6 +512,12 @@ a:hover,
 
 .catalog-icon .codicon {
     font-size: 20px;
+}
+
+.catalog-icon img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
 }
 
 .catalog-text {

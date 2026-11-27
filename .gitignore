@@ -27,6 +27,7 @@ extension/node_modules/
 extension/dist/
 extension/out/
 extension/LICENSE
+extension/THIRD_PARTY_NOTICES.md
 *.vsix
 
 # Docs site

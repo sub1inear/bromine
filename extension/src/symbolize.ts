@@ -190,7 +190,7 @@ export class Symbolizer implements vscode.Disposable {
     const file = path.resolve(project.root.fsPath, frame.file);
     if (frame.file === UNKNOWN || (await modified(file)) === undefined) {
       this.activity.inform(
-        `${hex} is in ${frame.function} (${path.basename(frame.file)}:${String(frame.line)}), outside the project`,
+        `${hex} is in ${frame.function} (${path.basename(frame.file)}:${String(frame.line)})`,
       );
       return;
     }

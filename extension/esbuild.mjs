@@ -40,6 +40,9 @@ for (const [from, to] of CODICON_FILES) {
   fs.copyFileSync(`${CODICONS}/${from}`, `dist/codicons/${to}`);
 }
 
+fs.cpSync("assets/logos", "dist/logos", { recursive: true });
+fs.copyFileSync("assets/icon.png", "dist/logos/bromine.png");
+
 const contexts = await Promise.all([
   esbuild.context({
     entryPoints: ["src/extension.ts"],

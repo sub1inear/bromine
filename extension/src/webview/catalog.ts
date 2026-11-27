@@ -198,7 +198,13 @@ function card(entry: CatalogEntry, state: CatalogState): HTMLElement {
     h(
       "div",
       { class: "catalog-main" },
-      h("div", { class: "catalog-icon" }, icon(entry.name === KERNEL ? "chip" : "package")),
+      h(
+        "div",
+        { class: "catalog-icon" },
+        entry.logo
+          ? h("img", { attrs: { src: entry.logo, alt: "" } })
+          : icon(entry.name === KERNEL ? "chip" : "package"),
+      ),
       h(
         "div",
         { class: "catalog-text" },
@@ -255,7 +261,7 @@ function render(): void {
     state.error
       ? h("div", { class: "error" }, icon("warning"), ` Couldn't load templates: ${state.error}`)
       : null,
-    state.project ? null : h("div", { class: "empty" }, "Open a project to install templates."),
+    state.project ? null : h("div", { class: "empty" }, "No project open."),
   ];
   const entries = state.entries.filter(matches);
   const empty =

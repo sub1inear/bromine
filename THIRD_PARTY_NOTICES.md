@@ -22,6 +22,9 @@ contains or is derived from the following third-party code:
   - Montserrat font bitmaps, Copyright 2011 The Montserrat Project Authors,
     licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
   - UNSCII font bitmaps, public domain.
+
+  The extension shows the LVGL logo (`docs/favicon.png`) as
+  [extension/assets/logos/lvgl.png](extension/assets/logos/lvgl.png).
 - [DejaVu Fonts](https://dejavu-fonts.github.io) 2.37, Copyright (c) 2003
   Bitstream, Inc. (Bitstream Vera Fonts license); DejaVu changes are public
   domain. The LLEMU fonts in
@@ -38,7 +41,13 @@ contains or is derived from the following third-party code:
   University ACM SIGBots, licensed under the
   [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/). The `project.pros`
   settings editor in [extension/src/](extension/src/) is derived from its
-  project editor.
+  project editor, and
+  [extension/assets/logos/pros.png](extension/assets/logos/pros.png) is its
+  `media/pros-color-icon.png`.
+- [LemLib](https://github.com/LemLib/LemLib), Copyright (c) 2024 Liam Teale and
+  LemLib contributors, MIT licensed.
+  [extension/assets/logos/lemlib.png](extension/assets/logos/lemlib.png) is its
+  `docs/icon.png`.
 - [Codicons](https://github.com/microsoft/vscode-codicons), Copyright (c)
   Microsoft Corporation. The icon font is licensed under
   [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)
@@ -55,7 +64,10 @@ contains or is derived from the following third-party code:
   `COPYING.NEWLIB` (BSD-style and similar permissive licenses). The template's
   `firmware/libc.a` and `firmware/libm.a` are built from it.
 
-The MIT license under which vex-sdk, vex-hal and LVGL are distributed:
+The PROS, LVGL and LemLib logos are trademarks of their owners. The extension
+shows them only to label those projects' templates.
+
+The MIT license under which vex-sdk, vex-hal, LVGL and LemLib are distributed:
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal

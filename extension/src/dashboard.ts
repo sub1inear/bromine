@@ -8,7 +8,6 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import type { BrainInfo } from "./brain";
-import { nodePort } from "./brain";
 import type { Commands } from "./commands";
 import type { CrashLog } from "./crashes";
 import type { Devices } from "./device";
@@ -94,12 +93,7 @@ export class Dashboard implements vscode.Disposable {
       crashes.onDidChange(update),
       commands.onDidChangeBusy(update),
       vscode.commands.registerCommand("bromine.clearCrashes", () => crashes.clear()),
-      vscode.commands.registerCommand("bromine.refreshDevices", async (node?: unknown) => {
-        const port = nodePort(node);
-        if (port) {
-          brain.refresh(port);
-          return;
-        }
+      vscode.commands.registerCommand("bromine.refreshDevices", async () => {
         await devices.scan();
         brain.refresh();
       }),

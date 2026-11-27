@@ -102,6 +102,7 @@ export interface CatalogEntry {
   readonly name: string;
   readonly description?: string;
   readonly homepage?: string;
+  readonly logo?: string;
   readonly versions: readonly CatalogVersion[];
   readonly installed?: TemplateView;
 }

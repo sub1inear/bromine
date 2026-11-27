@@ -92,7 +92,7 @@ function projectList(state: DashboardState): Child {
 
 function noProject(): HTMLElement[] {
   return [
-    h("p", { class: "empty" }, "Open a folder with a project.pros file, or create a project."),
+    h("p", { class: "empty" }, "Create or open a project."),
     button(
       "New Project",
       "new-folder",
@@ -269,13 +269,6 @@ function deviceBlock(device: DeviceView, state: DashboardState): HTMLElement {
       icon(device.controller ? "game" : "circuit-board"),
       h("span", { class: "card-title" }, device.controller ? "Controller" : "Brain"),
       muted(device.port),
-      h(
-        "span",
-        { class: "card-actions" },
-        iconButton("refresh", "Refresh", () => {
-          run("bromine.refreshDevices", ref);
-        }),
-      ),
     ),
     ...deviceBody(device),
     h(
@@ -308,17 +301,7 @@ function deviceBlock(device: DeviceView, state: DashboardState): HTMLElement {
 
 function devicePart(state: DashboardState): Child[] {
   if (state.devices.length === 0) {
-    return [
-      h("p", { class: "empty" }, "Nothing connected. Plug in a brain or controller with USB."),
-      button(
-        "Check Installation",
-        "checklist",
-        () => {
-          run("bromine.doctor");
-        },
-        { class: "wide" },
-      ),
-    ];
+    return [h("p", { class: "empty" }, "Nothing connected; plug in a brain or a controller.")];
   }
   return state.devices.map((device) => deviceBlock(device, state));
 }

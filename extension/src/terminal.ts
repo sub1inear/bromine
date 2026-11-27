@@ -205,9 +205,7 @@ export class BrainTerminal implements vscode.Disposable {
     this.current = undefined;
     await this.bootstrap.ready();
     if ((await this.devices.ports(USER_PORTS)).length === 0) {
-      this.activity.inform(
-        "No brain connected. Plug in a brain or controller with USB, then open the terminal again.",
-      );
+      this.activity.inform("Nothing connected; plug in a brain or a controller.");
       return;
     }
     const port = await this.devices.choose(USER_PORTS);
