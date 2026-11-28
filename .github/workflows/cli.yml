@@ -7,8 +7,17 @@ name: cli
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     tags:
       - 'cli-v*'
+    paths:
+      - 'cli/**'
+      - '.github/workflows/cli.yml'
+  pull_request:
+    paths:
+      - 'cli/**'
+      - '.github/workflows/cli.yml'
 
 permissions:
   contents: read

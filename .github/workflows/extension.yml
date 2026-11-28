@@ -12,8 +12,17 @@ on:
         type: boolean
         default: false
   push:
+    branches:
+      - main
     tags:
       - 'extension-v*'
+    paths:
+      - 'extension/**'
+      - '.github/workflows/extension.yml'
+  pull_request:
+    paths:
+      - 'extension/**'
+      - '.github/workflows/extension.yml'
 
 permissions:
   contents: read
@@ -62,7 +71,7 @@ jobs:
           if-no-files-found: error
 
       - name: Create draft release
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
