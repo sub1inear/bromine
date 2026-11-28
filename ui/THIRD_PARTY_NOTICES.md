@@ -14,6 +14,15 @@ from the following third-party code:
   Microsoft Corporation, MIT licensed. The colors in
   [shared/theme.css](shared/theme.css) are taken from its Dark Modern and Light
   Modern themes.
+- [path.jerryio](https://github.com/Jerrylum/path.jerryio), Copyright (c)
+  Jerry Lum, licensed under the
+  [GNU General Public License version 3](https://www.gnu.org/licenses/gpl-3.0.html).
+  [fields/override.png](fields/override.png) is its
+  `public/precache/V5RC-Override-H2H-TopDownHighlighted-TileColor66_71@0.1+2000px.png`
+  and [fields/blank.png](fields/blank.png) its
+  `public/precache/V5RC-FieldPerimeter-12ft12ft-TopDown-TileColor66_71@1.0.png`.
+  Both are renders of VEX fields and game elements. Their extent (3690 mm)
+  comes from its `src/core/Asset.ts`.
 - [Codicons](https://github.com/microsoft/vscode-codicons), Copyright (c)
   Microsoft Corporation. The icon font is licensed under
   [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)

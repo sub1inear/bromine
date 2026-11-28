@@ -1,0 +1,39 @@
+{
+  "id": "v5rc-override",
+  "name": "V5RC Override",
+  "size": 140,
+  "wall": 2,
+  "tiles": 6,
+  "image": { "file": "fields/override.png", "size": 145.28 },
+  "shapes": {
+    "goal": {
+      "type": "polygon",
+      "points": [
+        { "x": 1.75, "y": 2.75 },
+        { "x": 2.75, "y": 1.75 },
+        { "x": 2.75, "y": -1.75 },
+        { "x": 1.75, "y": -2.75 },
+        { "x": -1.75, "y": -2.75 },
+        { "x": -2.75, "y": -1.75 },
+        { "x": -2.75, "y": 1.75 },
+        { "x": -1.75, "y": 2.75 }
+      ]
+    },
+    "cup": { "type": "circle", "radius": 1.575 }
+  },
+  "elements": [
+    { "kind": "goal", "x": 0, "y": 0, "heading": 0, "color": "neutral" },
+    { "kind": "goal", "x": 23.25, "y": 46.5, "heading": 0, "color": "blue" },
+    { "kind": "goal", "x": 46.5, "y": 23.25, "heading": 0, "color": "blue" },
+    { "kind": "goal", "x": -23.25, "y": -46.5, "heading": 0, "color": "red" },
+    { "kind": "goal", "x": -46.5, "y": -23.25, "heading": 0, "color": "red" },
+    { "kind": "goal", "x": -23.25, "y": 46.5, "heading": 0, "color": "neutral" },
+    { "kind": "goal", "x": -46.5, "y": 23.25, "heading": 0, "color": "neutral" },
+    { "kind": "goal", "x": 46.5, "y": -23.25, "heading": 0, "color": "neutral" },
+    { "kind": "goal", "x": 23.25, "y": -46.5, "heading": 0, "color": "neutral" },
+    { "kind": "cup", "x": -47, "y": 47, "heading": 0, "color": "neutral" },
+    { "kind": "cup", "x": -23.5, "y": 23.5, "heading": 0, "color": "neutral" },
+    { "kind": "cup", "x": 23.5, "y": -23.5, "heading": 0, "color": "neutral" },
+    { "kind": "cup", "x": 47, "y": -47, "heading": 0, "color": "neutral" }
+  ]
+}

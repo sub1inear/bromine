@@ -9,7 +9,7 @@
     "watch": "node esbuild.mjs --watch",
     "check-types": "tsc --noEmit",
     "lint": "eslint .",
-    "format": "prettier --write path scope shared esbuild.mjs eslint.config.mjs"
+    "format": "prettier --write path scope shared fields esbuild.mjs eslint.config.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

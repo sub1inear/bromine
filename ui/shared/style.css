@@ -34,6 +34,33 @@ body {
 
 .app-body {
     position: relative;
+    display: flex;
+    flex-direction: column;
     flex: 1;
     min-height: 0;
+}
+
+.app-status {
+    display: flex;
+    align-items: center;
+    gap: var(--gap);
+    min-height: 22px;
+    padding: 0 var(--gap);
+    border-top: 1px solid var(--vscode-panel-border);
+    background: var(--vscode-sideBar-background);
+    font-variant-numeric: tabular-nums;
+}
+
+.field-view {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.field-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    touch-action: none;
 }

@@ -17,5 +17,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["path", "scope", "shared"]
+  "include": ["path", "scope", "shared", "fields"]
 }

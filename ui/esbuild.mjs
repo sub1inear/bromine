@@ -16,6 +16,8 @@ const CODICON_FILES = [
   ["LICENSE", "LICENSE"],
 ];
 const COPIED_FILES = ["LICENSE", "THIRD_PARTY_NOTICES.md"];
+const FIELDS = "fields";
+const FIELD_IMAGE = /\.png$/;
 const POLICY = [
   "default-src 'none'",
   "style-src 'self'",
@@ -43,7 +45,7 @@ const problemMatcher = {
   },
 };
 
-function page(title) {
+function page(name, title) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -51,12 +53,13 @@ function page(title) {
 <meta http-equiv="Content-Security-Policy" content="${POLICY}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${title}</title>
-<link href="../codicons/codicon.css" rel="stylesheet">
-<link href="../shared/style.css" rel="stylesheet">
+<base href="../">
+<link href="codicons/codicon.css" rel="stylesheet">
+<link href="shared/style.css" rel="stylesheet">
 </head>
 <body>
 <div id="root"></div>
-<script src="main.js"></script>
+<script src="${name}/main.js"></script>
 </body>
 </html>
 `;
@@ -69,9 +72,13 @@ for (const [from, to] of CODICON_FILES) {
 for (const file of COPIED_FILES) {
   fs.copyFileSync(file, `${DIST}/${file}`);
 }
+fs.mkdirSync(`${DIST}/${FIELDS}`, { recursive: true });
+for (const file of fs.readdirSync(FIELDS).filter((entry) => FIELD_IMAGE.test(entry))) {
+  fs.copyFileSync(`${FIELDS}/${file}`, `${DIST}/${FIELDS}/${file}`);
+}
 for (const { name, title } of APPS) {
   fs.mkdirSync(`${DIST}/${name}`, { recursive: true });
-  fs.writeFileSync(`${DIST}/${name}/index.html`, page(title));
+  fs.writeFileSync(`${DIST}/${name}/index.html`, page(name, title));
 }
 
 const context = await esbuild.context({

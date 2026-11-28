@@ -42,6 +42,7 @@ function uiHtml(webview: vscode.Webview, extension: vscode.Uri, app: UiApp): str
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
+<base href="${asset()}/">
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="${policy}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">

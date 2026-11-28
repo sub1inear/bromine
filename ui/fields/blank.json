@@ -1,0 +1,10 @@
+{
+  "id": "v5rc-blank",
+  "name": "V5RC Blank Field",
+  "size": 140,
+  "wall": 2,
+  "tiles": 6,
+  "image": { "file": "fields/blank.png", "size": 145.28 },
+  "shapes": {},
+  "elements": []
+}

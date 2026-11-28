@@ -22,7 +22,7 @@ interface VsCodeApi {
 
 declare const acquireVsCodeApi: (() => VsCodeApi) | undefined;
 
-const SOCKET_PATH = "../socket";
+const SOCKET_PATH = "socket";
 const SECURE_PROTOCOL = "https:";
 const STORAGE_PREFIX = "bromine.";
 
@@ -145,7 +145,7 @@ class SocketBridge implements HostBridge {
 }
 
 function socketUrl(): URL {
-  const url = new URL(SOCKET_PATH, location.href);
+  const url = new URL(SOCKET_PATH, document.baseURI);
   url.protocol = location.protocol === SECURE_PROTOCOL ? "wss:" : "ws:";
   url.search = "";
   url.hash = "";
