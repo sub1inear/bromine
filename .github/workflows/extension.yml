@@ -73,6 +73,9 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
     environment: marketplace
     steps:
       - uses: actions/checkout@v7
@@ -91,8 +94,6 @@ jobs:
           path: extension/dist-vsix
 
       - name: Publish to the Visual Studio Marketplace
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: npm run publish-marketplace -- dist-vsix/*.vsix
 
       - name: Publish to Open VSX

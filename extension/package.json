@@ -641,7 +641,7 @@
     "format": "prettier --write src esbuild.mjs eslint.config.mjs pin-cli.mjs",
     "pin-cli": "node pin-cli.mjs",
     "vsix": "node -e \"for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) require('node:fs').copyFileSync('../' + f, f)\" && vsce package --no-dependencies",
-    "publish-marketplace": "vsce publish --no-dependencies --packagePath",
+    "publish-marketplace": "vsce publish --oidc --no-dependencies --packagePath",
     "publish-open-vsx": "ovsx publish --no-dependencies --packagePath"
   },
   "devDependencies": {
