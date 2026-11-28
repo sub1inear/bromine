@@ -1,6 +1,6 @@
 import { DEFAULT_FIELD } from "../fields";
 import { startApp } from "../shared/app";
-import { h } from "../shared/dom";
+import { h, iconButton } from "../shared/dom";
 import { FieldView } from "../shared/field/view";
 import { DEFAULT_UNITS, formatLength } from "../shared/units";
 import { RouteCanvas } from "./canvas";
@@ -13,8 +13,11 @@ const EMPTY_TEXT = "Pick a route or create one";
 const DELETE_KEYS = new Set(["Delete", "Backspace"]);
 const ESCAPE_KEY = "Escape";
 const EDITABLE_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
+const UNDO_KEY = "z";
+const REDO_KEY = "y";
+const DISCONNECTED_TEXT = "Disconnected from bromine ui";
 
-const { body, host } = startApp({ title: "Bromine Path", icon: "milestone" });
+const { body, host } = startApp({ app: "path", title: "Bromine Path", icon: "milestone" });
 const field = new FieldView(DEFAULT_FIELD);
 const title = h("span");
 const problem = h("span", { class: "error" });
@@ -49,6 +52,27 @@ const picker = new RoutePicker({
   },
 });
 
+let hasHistory = false;
+const undoButton = iconButton("discard", "Undo", () => {
+  post({ type: "undo" });
+});
+const redoButton = iconButton("redo", "Redo", () => {
+  post({ type: "redo" });
+});
+for (const historyButton of [undoButton, redoButton]) {
+  historyButton.disabled = true;
+  historyButton.classList.add("hidden");
+}
+picker.toolbar.append(undoButton, redoButton);
+
+function setHistory(canUndo: boolean, canRedo: boolean): void {
+  hasHistory = true;
+  undoButton.disabled = !canUndo;
+  redoButton.disabled = !canRedo;
+  undoButton.classList.remove("hidden");
+  redoButton.classList.remove("hidden");
+}
+
 body.append(
   picker.element,
   h("div", { class: "app-split" }, field.element, list.element),
@@ -56,9 +80,18 @@ body.append(
 );
 
 function receive(message: ToPath): void {
-  if (message.type === "routes") {
-    picker.setRoutes(message.routes, message.files);
-    return;
+  switch (message.type) {
+    case "routes":
+      picker.setRoutes(message.routes, message.files);
+      return;
+    case "history":
+      setHistory(message.canUndo, message.canRedo);
+      return;
+    case "error":
+      problem.textContent = message.message;
+      return;
+    case "route":
+      break;
   }
   picker.setCurrent(message.file, message.name);
   if (message.route || message.name !== route?.name || message.file !== route.file) {
@@ -79,9 +112,31 @@ title.textContent = EMPTY_TEXT;
 host.onMessage((message) => {
   receive(message as ToPath);
 });
+host.onStatus((status) => {
+  if (status === "closed") {
+    problem.textContent = DISCONNECTED_TEXT;
+  }
+});
+
+function historyStep(event: KeyboardEvent): FromPath | null {
+  if (!hasHistory || !(event.ctrlKey || event.metaKey) || event.altKey) {
+    return null;
+  }
+  const key = event.key.toLowerCase();
+  if (key === UNDO_KEY) {
+    return { type: event.shiftKey ? "redo" : "undo" };
+  }
+  return key === REDO_KEY && !event.shiftKey ? { type: "redo" } : null;
+}
 
 window.addEventListener("keydown", (event) => {
   if (event.target instanceof HTMLElement && EDITABLE_TAGS.has(event.target.tagName)) {
+    return;
+  }
+  const step = historyStep(event);
+  if (step) {
+    event.preventDefault();
+    post(step);
     return;
   }
   if (event.key === ESCAPE_KEY) {

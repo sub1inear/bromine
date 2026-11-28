@@ -1,3 +1,3 @@
 import { startApp } from "../shared/app";
 
-startApp({ title: "Bromine Scope", icon: "pulse" });
+startApp({ app: "scope", title: "Bromine Scope", icon: "pulse" });

@@ -1,8 +1,10 @@
 import { connectHost, type HostBridge } from "./bridge";
+import type { UiApp } from "./envelope";
 import { h, icon, mount } from "./dom";
 import { applyTheme } from "./theme";
 
 export interface AppOptions {
+  readonly app: UiApp;
   readonly title: string;
   readonly icon: string;
 }
@@ -29,5 +31,5 @@ export function startApp(options: AppOptions): App {
       body,
     ),
   ]);
-  return { body, host: connectHost() };
+  return { body, host: connectHost(options.app) };
 }

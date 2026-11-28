@@ -13,13 +13,20 @@ use std::thread;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
+use bromine_path::BROMINE;
+use bromine_path::host::PathHost;
+
+use crate::websocket::{self, Relay};
 
 const TOKEN_BYTES: usize = 32;
 const READ_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_HEADER_BYTES: u64 = 16 * 1024;
 const INDEX: &str = "index.html";
 const SCHEME: &str = "http://";
-const SOCKET: &str = "socket";
+const SOCKET_PREFIX: &str = "socket/";
+const PATH_APP: &str = "path";
+const WEBSOCKET: &str = "websocket";
+const UPGRADE: &str = "upgrade";
 
 const PLACEHOLDER_POLICY: &str = "default-src 'none'";
 const PLACEHOLDER: &str = "<!DOCTYPE html>
@@ -62,6 +69,26 @@ pub struct UiServer {
     port: u16,
     token: String,
     root: Option<PathBuf>,
+    project: PathBuf,
+}
+
+enum Outcome {
+    Reply(Response),
+    Upgrade { app: String, key: String },
+}
+
+impl Relay for PathHost {
+    fn start(&mut self) -> Vec<String> {
+        PathHost::start(self)
+    }
+
+    fn receive(&mut self, text: &str) -> Vec<String> {
+        PathHost::receive(self, text)
+    }
+
+    fn poll(&mut self) -> Vec<String> {
+        PathHost::poll(self)
+    }
 }
 
 struct Request {
@@ -89,7 +116,7 @@ impl Response {
 }
 
 impl UiServer {
-    pub fn bind(root: Option<PathBuf>) -> Result<Self> {
+    pub fn bind(root: Option<PathBuf>, project: PathBuf) -> Result<Self> {
         let root = root
             .map(|root| {
                 fs::canonicalize(&root)
@@ -104,6 +131,7 @@ impl UiServer {
             port,
             token: new_token()?,
             root,
+            project,
         })
     }
 
@@ -132,39 +160,79 @@ impl UiServer {
     }
 
     fn handle(&self, mut stream: TcpStream) {
-        let response = match stream.peer_addr() {
+        let outcome = match stream.peer_addr() {
             Ok(peer) if is_loopback(peer) => self.respond(&stream),
-            _ => Response::empty(FORBIDDEN),
+            _ => Outcome::Reply(Response::empty(FORBIDDEN)),
         };
-        let _ = write_response(&mut stream, &response);
+        match outcome {
+            Outcome::Reply(response) => {
+                let _ = write_response(&mut stream, &response);
+            }
+            Outcome::Upgrade { app, key } => self.relay(stream, &app, &key),
+        }
     }
 
-    fn respond(&self, stream: &TcpStream) -> Response {
+    fn respond(&self, stream: &TcpStream) -> Outcome {
+        let reply = |status| Outcome::Reply(Response::empty(status));
         if stream.set_read_timeout(Some(READ_TIMEOUT)).is_err() {
-            return Response::empty(BAD_REQUEST);
+            return reply(BAD_REQUEST);
         }
         let Some(request) = read_request(stream) else {
-            return Response::empty(BAD_REQUEST);
+            return reply(BAD_REQUEST);
         };
         let host = self.host();
         if request.headers.get("host") != Some(&host) {
-            return Response::empty(FORBIDDEN);
+            return reply(FORBIDDEN);
         }
         let origin = format!("{SCHEME}{host}");
-        if request
-            .headers
-            .get("origin")
-            .is_some_and(|given| *given != origin)
-        {
-            return Response::empty(FORBIDDEN);
+        let given_origin = request.headers.get("origin");
+        if given_origin.is_some_and(|given| *given != origin) {
+            return reply(FORBIDDEN);
         }
         let Some(rest) = self.strip_token(&request.target) else {
-            return Response::empty(NOT_FOUND);
+            return reply(NOT_FOUND);
         };
         if request.method != "GET" {
-            return Response::empty(METHOD_NOT_ALLOWED);
+            return reply(METHOD_NOT_ALLOWED);
         }
-        self.file(rest)
+        if let Some(app) = rest.strip_prefix(SOCKET_PREFIX) {
+            if app != PATH_APP {
+                return reply(NOT_FOUND);
+            }
+            if given_origin.is_none() {
+                return reply(FORBIDDEN);
+            }
+            return match upgrade_key(&request) {
+                Some(key) => Outcome::Upgrade {
+                    app: app.to_owned(),
+                    key,
+                },
+                None => reply(BAD_REQUEST),
+            };
+        }
+        Outcome::Reply(self.file(rest))
+    }
+
+    fn relay(&self, mut stream: TcpStream, app: &str, key: &str) {
+        let host = match app {
+            PATH_APP => PathHost::new(&self.project, &BROMINE),
+            _ => return,
+        };
+        let Ok(mut host) = host else {
+            let _ = write_response(&mut stream, &Response::empty(NOT_FOUND));
+            return;
+        };
+        let accept = websocket::accept_key(key);
+        let head = format!(
+            "HTTP/1.1 101 Switching Protocols\r\n\
+             Upgrade: {WEBSOCKET}\r\n\
+             Connection: Upgrade\r\n\
+             Sec-WebSocket-Accept: {accept}\r\n\r\n"
+        );
+        if stream.write_all(head.as_bytes()).is_err() {
+            return;
+        }
+        let _ = websocket::run(stream, &mut host);
     }
 
     fn strip_token<'a>(&self, target: &'a str) -> Option<&'a str> {
@@ -183,9 +251,6 @@ impl UiServer {
                 body: PLACEHOLDER.as_bytes().to_vec(),
             };
         };
-        if rest == SOCKET {
-            return Response::empty(NOT_FOUND);
-        }
         let Some(path) = resolve(root, rest) else {
             return Response::empty(NOT_FOUND);
         };
@@ -246,6 +311,25 @@ fn read_request(stream: &TcpStream) -> Option<Request> {
         target,
         headers,
     })
+}
+
+fn has_token(value: Option<&String>, token: &str) -> bool {
+    value.is_some_and(|value| {
+        value
+            .split(',')
+            .any(|part| part.trim().eq_ignore_ascii_case(token))
+    })
+}
+
+fn upgrade_key(request: &Request) -> Option<String> {
+    let headers = &request.headers;
+    let upgrades = has_token(headers.get("upgrade"), WEBSOCKET)
+        && has_token(headers.get("connection"), UPGRADE)
+        && headers.get("sec-websocket-version").map(String::as_str) == Some(websocket::VERSION);
+    upgrades
+        .then(|| headers.get("sec-websocket-key").cloned())
+        .flatten()
+        .filter(|key| !key.is_empty())
 }
 
 fn resolve(root: &Path, rest: &str) -> Option<PathBuf> {

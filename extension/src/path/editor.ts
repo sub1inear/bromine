@@ -110,6 +110,9 @@ export class PathEditor implements vscode.Disposable {
       case "create":
         this.enqueue(() => this.create(vscode.Uri.file(message.file), message.name));
         break;
+      case "undo":
+      case "redo":
+        break;
     }
   }
 

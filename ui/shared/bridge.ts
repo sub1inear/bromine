@@ -1,4 +1,4 @@
-import type { FromUi, ToUi } from "./envelope";
+import type { FromUi, ToUi, UiApp } from "./envelope";
 
 export type BridgeStatus = "connecting" | "open" | "closed";
 
@@ -22,7 +22,7 @@ interface VsCodeApi {
 
 declare const acquireVsCodeApi: (() => VsCodeApi) | undefined;
 
-const SOCKET_PATH = "socket";
+const SOCKET_PATH = "socket/";
 const SECURE_PROTOCOL = "https:";
 const STORAGE_PREFIX = "bromine.";
 
@@ -144,17 +144,17 @@ class SocketBridge implements HostBridge {
   }
 }
 
-function socketUrl(): URL {
-  const url = new URL(SOCKET_PATH, document.baseURI);
+function socketUrl(app: UiApp): URL {
+  const url = new URL(`${SOCKET_PATH}${app}`, document.baseURI);
   url.protocol = location.protocol === SECURE_PROTOCOL ? "wss:" : "ws:";
   url.search = "";
   url.hash = "";
   return url;
 }
 
-export function connectHost(): HostBridge {
+export function connectHost(app: UiApp): HostBridge {
   if (typeof acquireVsCodeApi === "function") {
     return new VsCodeBridge(acquireVsCodeApi());
   }
-  return new SocketBridge(socketUrl());
+  return new SocketBridge(socketUrl(app));
 }

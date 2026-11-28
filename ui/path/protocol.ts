@@ -126,9 +126,13 @@ export type ToPath =
       readonly type: "routes";
       readonly routes: readonly RouteEntry[];
       readonly files: readonly SourceFile[];
-    };
+    }
+  | { readonly type: "history"; readonly canUndo: boolean; readonly canRedo: boolean }
+  | { readonly type: "error"; readonly message: string };
 
 export type FromPath =
   | { readonly type: "edit"; readonly edit: Edit }
   | { readonly type: "open"; readonly file: string; readonly name: string }
-  | { readonly type: "create"; readonly file: string; readonly name: string };
+  | { readonly type: "create"; readonly file: string; readonly name: string }
+  | { readonly type: "undo" }
+  | { readonly type: "redo" };

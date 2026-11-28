@@ -39,7 +39,7 @@ pub fn ui(args: UiArgs, out: &Output) -> Result<()> {
             None
         }
     };
-    let server = UiServer::bind(root)?;
+    let server = UiServer::bind(root, project.clone())?;
     let app = app_name(args.app);
     let serving = Serving {
         app,

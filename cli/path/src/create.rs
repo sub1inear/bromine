@@ -20,7 +20,7 @@ const DEFAULT_INDENT: &str = "    ";
 const RETURN_TYPE: &str = "void";
 const IDENTIFIER_START: char = '_';
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct NewRoute {
     pub name: String,
     #[serde(default)]

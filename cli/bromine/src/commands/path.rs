@@ -5,34 +5,16 @@
  */
 
 use std::io::{self, BufRead, Write};
-use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
 use bromine_path::model::Target;
 use bromine_path::{BROMINE, Item, Route, discover, session};
-use serde::Serialize;
 
 use crate::cli::{PathCommand, PathListArgs, PathServeArgs, PathShowArgs};
 use crate::output::{Output, table};
 
 const LIST_KIND: &str = "path-list";
 const SHOW_KIND: &str = "path-show";
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct RouteSummary {
-    name: String,
-    file: PathBuf,
-    line: usize,
-    segments: usize,
-    read_only: usize,
-}
-
-#[derive(Serialize)]
-struct RouteListing<'a> {
-    routes: &'a [RouteSummary],
-    files: Vec<PathBuf>,
-}
 
 pub fn run(command: PathCommand, out: &Output) -> Result<()> {
     match command {
@@ -44,7 +26,7 @@ pub fn run(command: PathCommand, out: &Output) -> Result<()> {
 
 fn serve(args: PathServeArgs) -> Result<()> {
     if !args.stdio {
-        bail!("only --stdio is supported so far");
+        bail!("only --stdio is supported; bromine ui path serves the browser");
     }
     let mut stdout = io::stdout().lock();
     for line in io::stdin().lock().lines() {
@@ -121,35 +103,13 @@ fn show(args: PathShowArgs, out: &Output) -> Result<()> {
 
 fn list(args: PathListArgs, out: &Output) -> Result<()> {
     let project = std::path::absolute(&args.project.project)?;
-    let routes = discover::routes(&project, &BROMINE)?;
-    let summaries: Vec<RouteSummary> = routes
-        .iter()
-        .map(|route| RouteSummary {
-            name: route.name.clone(),
-            file: route.file.clone(),
-            line: route.range.line,
-            segments: route.segments().count(),
-            read_only: route.segments().filter(|segment| !segment.editable).count(),
-        })
-        .collect();
-    let files = discover::sources(&project)?
-        .into_iter()
-        .filter(|file| discover::is_implementation(file))
-        .map(|file| {
-            file.strip_prefix(&project)
-                .map(Path::to_path_buf)
-                .unwrap_or(file)
-        })
-        .collect();
-    let listing = RouteListing {
-        routes: &summaries,
-        files,
-    };
+    let listing = discover::listing(&project, &BROMINE)?;
     out.result(LIST_KIND, &listing, || {
-        if summaries.is_empty() {
+        if listing.routes.is_empty() {
             return "No routes found".to_owned();
         }
-        let rows: Vec<Vec<String>> = summaries
+        let rows: Vec<Vec<String>> = listing
+            .routes
             .iter()
             .map(|summary| {
                 vec![

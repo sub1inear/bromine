@@ -30,6 +30,7 @@ function option(value: string, text: string): HTMLOptionElement {
 
 export class RoutePicker {
   readonly element: HTMLElement;
+  readonly toolbar: HTMLElement;
   private readonly select: HTMLSelectElement;
   private readonly form: HTMLElement;
   private readonly name: HTMLInputElement;
@@ -80,19 +81,15 @@ export class RoutePicker {
         this.closeForm();
       }),
     );
-    this.element = h(
+    this.toolbar = h(
       "div",
-      { class: "path-toolbars" },
-      h(
-        "div",
-        { class: "path-toolbar" },
-        this.select,
-        iconButton("add", "New route", () => {
-          this.openForm();
-        }),
-      ),
-      this.form,
+      { class: "path-toolbar" },
+      this.select,
+      iconButton("add", "New route", () => {
+        this.openForm();
+      }),
     );
+    this.element = h("div", { class: "path-toolbars" }, this.toolbar, this.form);
     this.render();
   }
 

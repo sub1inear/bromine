@@ -8,6 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
+use serde::Serialize;
 
 use crate::dialect::Dialect;
 use crate::model::Route;
@@ -28,7 +29,7 @@ fn has_extension(path: &Path, extensions: &[&str]) -> bool {
         })
 }
 
-fn is_source(path: &Path) -> bool {
+pub fn is_source(path: &Path) -> bool {
     has_extension(path, SOURCE_EXTENSIONS)
 }
 
@@ -74,4 +75,43 @@ pub fn routes(project: &Path, dialect: &Dialect) -> Result<Vec<Route>> {
         routes.extend(parse::routes(&source, relative, dialect)?);
     }
     Ok(routes)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RouteSummary {
+    pub name: String,
+    pub file: PathBuf,
+    pub line: usize,
+    pub segments: usize,
+    pub read_only: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Listing {
+    pub routes: Vec<RouteSummary>,
+    pub files: Vec<PathBuf>,
+}
+
+pub fn listing(project: &Path, dialect: &Dialect) -> Result<Listing> {
+    let routes = routes(project, dialect)?
+        .iter()
+        .map(|route| RouteSummary {
+            name: route.name.clone(),
+            file: route.file.clone(),
+            line: route.range.line,
+            segments: route.segments().count(),
+            read_only: route.segments().filter(|segment| !segment.editable).count(),
+        })
+        .collect();
+    let files = sources(project)?
+        .into_iter()
+        .filter(|file| is_implementation(file))
+        .map(|file| {
+            file.strip_prefix(project)
+                .map(Path::to_path_buf)
+                .unwrap_or(file)
+        })
+        .collect();
+    Ok(Listing { routes, files })
 }
