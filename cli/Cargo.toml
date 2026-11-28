@@ -7,7 +7,7 @@ version = "0.1.0"
 edition = "2024"
 license = "MPL-2.0"
 publish = false
-repository = "https://github.com/sub1inear/bromine-os"
+repository = "https://github.com/sub1inear/bromine"
 rust-version = "1.85"
 
 [profile.release]
