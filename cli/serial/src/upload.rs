@@ -29,6 +29,7 @@ const OLD_LINK_FIRMWARE: Version = Version {
     beta: 27,
 };
 const MAX_LIBRARIES: usize = 3;
+const TAIL_CHECK_BYTES: u32 = 512;
 const GZIP_UNKNOWN_OS: u8 = 255;
 const J2000: NaiveDate = NaiveDate::from_ymd_opt(2000, 1, 1).unwrap();
 pub const HOT_ADDRESS: u32 = 0x0780_0000;
@@ -204,16 +205,20 @@ fn upload_library(
     let crc = VEX_CRC32.checksum(&data);
     if let Some(info) = device.file_info(&name, Vendor::Pros)? {
         if info.size as usize == data.len() && info.crc == crc {
-            report.info("Library is already onboard V5");
-            return Ok(name);
+            if tail_matches(device, &name, info.address, info.size, &data) {
+                report.info("Library is already onboard V5");
+                return Ok(name);
+            }
+            report.warn("Library onboard is incomplete, uploading it again");
+        } else {
+            report.warn(&format!(
+                "Library onboard doesn't match! Length was {} but expected {} CRC: was {:x} but expected {:x}",
+                info.size,
+                data.len(),
+                info.crc,
+                crc
+            ));
         }
-        report.warn(&format!(
-            "Library onboard doesn't match! Length was {} but expected {} CRC: was {:x} but expected {:x}",
-            info.size,
-            data.len(),
-            info.crc,
-            crc
-        ));
     }
     ensure_library_space(device, &name, Vendor::Pros, report)?;
     report.debug(&format!("Writing library {name}"));
@@ -232,6 +237,13 @@ fn upload_library(
         &mut |done, total| report.progress(LIBRARY_LABEL, done, total),
     )?;
     Ok(name)
+}
+
+fn tail_matches(device: &mut Device, name: &str, address: u32, size: u32, data: &[u8]) -> bool {
+    match device.read_tail(name, Vendor::Pros, address, size, TAIL_CHECK_BYTES) {
+        Ok((start, tail)) => data.get(start as usize..) == Some(tail.as_slice()),
+        Err(_) => false,
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]

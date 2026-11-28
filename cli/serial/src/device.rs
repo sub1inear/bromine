@@ -44,8 +44,8 @@ const WIRED_TIMEOUT: Duration = Duration::from_millis(500);
 const WIRELESS_TIMEOUT: Duration = Duration::from_secs(2);
 const OPEN_TIMEOUT: Duration = Duration::from_secs(1);
 const RETRIES: usize = 3;
-const MIN_EXIT_TIMEOUT: Duration = Duration::from_secs(1);
-const EXIT_BYTES_PER_SECOND: f64 = 200_000.0;
+const MIN_EXIT_TIMEOUT: Duration = Duration::from_secs(5);
+const EXIT_BYTES_PER_SECOND: f64 = 50_000.0;
 const CHANNEL_SETTLE: Duration = Duration::from_millis(250);
 const CHANNEL_POLL: Duration = Duration::from_millis(250);
 const CHANNEL_TIMEOUT: Duration = Duration::from_secs(5);
@@ -137,6 +137,16 @@ pub struct WriteRequest<'a> {
     pub timestamp: i32,
 }
 
+#[derive(Clone, Copy)]
+struct Span<'a> {
+    name: &'a str,
+    vendor: Vendor,
+    target: FileTransferTarget,
+    address: u32,
+    start: u32,
+    length: Option<u32>,
+}
+
 pub struct Device {
     runtime: Runtime,
     connection: SerialConnection,
@@ -179,18 +189,23 @@ impl Device {
         packet: impl Encode + Clone,
         timeout: Duration,
     ) -> Result<R> {
-        self.exchange_with(packet, timeout, RETRIES)
+        let connection = &mut self.connection;
+        self.runtime
+            .block_on(connection.handshake::<R>(timeout, RETRIES, packet))
+            .map_err(|error| anyhow!("communicating with the V5 on {}: {error}", self.port))
     }
 
-    fn exchange_with<R: Decode + CheckHeader>(
+    fn exchange_once<R: Decode + CheckHeader>(
         &mut self,
-        packet: impl Encode + Clone,
+        packet: impl Encode,
         timeout: Duration,
-        retries: usize,
     ) -> Result<R> {
         let connection = &mut self.connection;
         self.runtime
-            .block_on(connection.handshake::<R>(timeout, retries, packet))
+            .block_on(async {
+                connection.send(packet).await?;
+                connection.recv::<R>(timeout).await
+            })
             .map_err(|error| anyhow!("communicating with the V5 on {}: {error}", self.port))
     }
 
@@ -356,7 +371,6 @@ impl Device {
         request: &WriteRequest,
         progress: &mut dyn FnMut(u64, u64),
     ) -> Result<()> {
-        let total = request.data.len() as u64;
         let size = u32::try_from(request.data.len()).context("file too large for the V5")?;
         let reply: FileTransferInitializeReplyPacket = self.exchange(
             FileTransferInitializePacket::new(FileTransferInitializePayload {
@@ -373,6 +387,22 @@ impl Device {
             self.timeout,
         )?;
         let window = acked(reply.payload)?.window_size;
+        let outcome = self.write_contents(request, window, progress);
+        if outcome.is_err() {
+            self.finish_transfer(FileExitAction::DoNothing, self.timeout)
+                .ok();
+            self.erase(request.name, request.vendor, false).ok();
+        }
+        outcome
+    }
+
+    fn write_contents(
+        &mut self,
+        request: &WriteRequest,
+        window: u16,
+        progress: &mut dyn FnMut(u64, u64),
+    ) -> Result<()> {
+        let total = request.data.len() as u64;
         if let Some((link, vendor)) = request.link {
             let reply: FileLinkReplyPacket = self.exchange(
                 FileLinkPacket::new(FileLinkPayload {
@@ -424,6 +454,47 @@ impl Device {
                     .address
             }
         };
+        let span = Span {
+            name,
+            vendor,
+            target,
+            address,
+            start: 0,
+            length,
+        };
+        self.read_span(&span, progress)
+    }
+
+    pub fn read_tail(
+        &mut self,
+        name: &str,
+        vendor: Vendor,
+        address: u32,
+        size: u32,
+        length: u32,
+    ) -> Result<(u32, Vec<u8>)> {
+        let start = size.saturating_sub(length) / WORD as u32 * WORD as u32;
+        let span = Span {
+            name,
+            vendor,
+            target: FileTransferTarget::Qspi,
+            address,
+            start,
+            length: Some(size - start),
+        };
+        let data = self.read_span(&span, &mut |_, _| {})?;
+        Ok((start, data))
+    }
+
+    fn read_span(&mut self, span: &Span, progress: &mut dyn FnMut(u64, u64)) -> Result<Vec<u8>> {
+        let Span {
+            name,
+            vendor,
+            target,
+            address,
+            start,
+            length,
+        } = *span;
         let reply: FileTransferInitializeReplyPacket = self.exchange(
             FileTransferInitializePacket::new(FileTransferInitializePayload {
                 operation: FileTransferOperation::Read,
@@ -439,7 +510,7 @@ impl Device {
             self.timeout,
         )?;
         let init = acked(reply.payload)?;
-        let total = length.unwrap_or(init.file_size) as usize;
+        let total = length.unwrap_or(init.file_size.saturating_sub(start)) as usize;
         let chunk = chunk_size(init.window_size);
         let mut data = Vec::with_capacity(total);
         progress(0, total as u64);
@@ -447,7 +518,7 @@ impl Device {
             let wanted = (total - data.len()).min(chunk);
             let reply: FileDataReadReplyPacket = self.exchange(
                 FileDataReadPacket::new(FileDataReadPayload {
-                    address: address + data.len() as u32,
+                    address: address + start + data.len() as u32,
                     size: wanted.next_multiple_of(WORD) as u16,
                 }),
                 self.timeout,
@@ -467,23 +538,9 @@ impl Device {
     }
 
     fn finish_transfer(&mut self, after: FileExitAction, timeout: Duration) -> Result<()> {
-        let mut last_error = None;
-        for attempt in 0..=RETRIES {
-            match self.exchange_with::<FileTransferExitReplyPacket>(
-                FileTransferExitPacket::new(after),
-                timeout,
-                0,
-            ) {
-                Ok(reply) => {
-                    return match reply.payload {
-                        Err(Cdc2Ack::NackUninitializedTransfer) if attempt > 0 => Ok(()),
-                        payload => acked(payload),
-                    };
-                }
-                Err(error) => last_error = Some(error),
-            }
-        }
-        Err(last_error.unwrap_or_else(|| anyhow!("no reply to the file transfer exit")))
+        let reply: FileTransferExitReplyPacket =
+            self.exchange_once(FileTransferExitPacket::new(after), timeout)?;
+        acked(reply.payload)
     }
 
     pub fn capture_screen(&mut self, progress: &mut dyn FnMut(u64, u64)) -> Result<Vec<u8>> {
