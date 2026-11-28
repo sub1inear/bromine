@@ -1,22 +1,6 @@
-# Build output
-bin/
-build/
-.d/
-*.o
-*.obj
-*.a
-*.elf
-*.bin
-*.zip
-temp.log
-temp.errors
-
-# Editors and tooling
+# Editors
 .vscode/
 .idea/
-.cache/
-.clangd/
-compile_commands.json
 .DS_Store
 
 # CLI
@@ -28,8 +12,6 @@ extension/dist/
 extension/out/
 *.vsix
 
-# Docs site
-site/docs/html/
-site/docs/xml/
-kernel/template/
-kernel/liblvgl/template/
+# UI
+ui/node_modules/
+ui/dist/
