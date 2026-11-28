@@ -1,6 +1,6 @@
 {
   "name": "bromine",
-  "displayName": "Bromine OS",
+  "displayName": "Bromine",
   "description": "Build and upload PROS projects with a rewritten kernel and extension",
   "version": "0.0.3",
   "publisher": "sublinear",
@@ -264,13 +264,15 @@
         "command": "bromine.sim.run",
         "title": "Run Sim",
         "category": "Bromine Sim",
-        "enablement": "bromine.sim.hasProject"
+        "enablement": "bromine.sim.hasProject",
+        "icon": "$(vm-running)"
       },
       {
         "command": "bromine.sim.debug",
         "title": "Debug Sim",
         "category": "Bromine Sim",
-        "enablement": "bromine.sim.hasProject"
+        "enablement": "bromine.sim.hasProject",
+        "icon": "$(debug-alt)"
       }
     ],
     "walkthroughs": [
@@ -373,7 +375,7 @@
       "activitybar": [
         {
           "id": "bromine",
-          "title": "Bromine OS",
+          "title": "Bromine",
           "icon": "assets/activitybar.svg"
         }
       ]
@@ -384,26 +386,26 @@
           "type": "webview",
           "id": "bromine.project",
           "name": "Project",
-          "contextualTitle": "Bromine OS"
+          "contextualTitle": "Bromine"
         },
         {
           "type": "webview",
           "id": "bromine.device",
           "name": "Brain",
-          "contextualTitle": "Bromine OS"
+          "contextualTitle": "Bromine"
         },
         {
           "type": "webview",
           "id": "bromine.crashes",
           "name": "Crashes",
-          "contextualTitle": "Bromine OS",
+          "contextualTitle": "Bromine",
           "when": "bromine.hasCrashes"
         },
         {
           "type": "webview",
           "id": "bromine.templates",
           "name": "Templates",
-          "contextualTitle": "Bromine OS"
+          "contextualTitle": "Bromine"
         }
       ]
     },

@@ -166,6 +166,12 @@ function projectPart(state: DashboardState): Child[] {
       action("Run", "play", "bromine.run"),
       action("Stop", "debug-stop", "bromine.stop"),
     ),
+    h(
+      "div",
+      { class: "button-row columns-2" },
+      action("Run Sim", "vm-running", "bromine.sim.run"),
+      action("Debug Sim", "debug-alt", "bromine.sim.debug"),
+    ),
     h("div", { class: "rows" }, ...buildRows(active)),
   ];
 }
