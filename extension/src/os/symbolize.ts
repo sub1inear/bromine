@@ -8,9 +8,9 @@ import { execFile } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import type { Activity } from "./activity";
+import type { Activity } from "../shared/activity";
 import type { Bootstrap } from "./bootstrap";
-import type { Cli } from "./cli";
+import type { Cli } from "../shared/cli";
 import type { Project, Projects } from "./project";
 
 const ADDRESS = /\b0x[0-9a-fA-F]{8}\b/g;

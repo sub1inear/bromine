@@ -7,7 +7,7 @@
 import { writeFile } from "node:fs/promises";
 
 const RELEASES = "https://github.com/sub1inear/bromine-os/releases/download";
-const PIN_FILE = new URL("src/pin.json", import.meta.url);
+const PIN_FILE = new URL("src/os/pin.json", import.meta.url);
 const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const LINE_PATTERN = /^([0-9a-f]{64}) [ *](\S+)$/;
 const ARCHIVE_PATTERN = /\.(?:zip|tar\.gz)$/;

@@ -5,7 +5,7 @@
  */
 
 import * as vscode from "vscode";
-import type { Cli } from "./cli";
+import type { Cli } from "../shared/cli";
 
 const LSUSB = ["lsusb"];
 const LSUSB_KIND = "lsusb";

@@ -11,7 +11,7 @@ import {
   type ProjectField,
   type ProjectSettings,
   SLOTS,
-} from "../protocol";
+} from "../os/protocol";
 import { button, h, listen, run, send } from "./dom";
 
 const TEXT_DELAY = 500;

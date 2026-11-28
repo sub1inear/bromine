@@ -6,7 +6,7 @@
 
 import * as vscode from "vscode";
 import type { Bootstrap } from "./bootstrap";
-import type { Cli } from "./cli";
+import type { Cli } from "../shared/cli";
 import type { Projects } from "./project";
 import {
   type CatalogEntry,

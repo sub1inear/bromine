@@ -4,7 +4,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-import type { FromWebview, ToWebview } from "../protocol";
+import type { FromWebview, ToWebview } from "../os/protocol";
 
 interface VsCodeApi {
   postMessage(message: FromWebview): void;

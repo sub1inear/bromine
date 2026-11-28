@@ -45,7 +45,7 @@ fs.copyFileSync("assets/icon.png", "dist/logos/bromine.png");
 
 const contexts = await Promise.all([
   esbuild.context({
-    entryPoints: ["src/extension.ts"],
+    entryPoints: ["src/main.ts"],
     bundle: true,
     format: "cjs",
     minify: production,

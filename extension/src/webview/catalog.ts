@@ -11,7 +11,7 @@ import {
   isBromine,
   KERNEL,
   originLabel,
-} from "../protocol";
+} from "../os/protocol";
 import { button, h, icon, listen, run, save, saved, send } from "./dom";
 
 type Filter = "all" | "installed" | "updates";

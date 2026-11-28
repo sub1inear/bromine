@@ -6,7 +6,7 @@
 
 import * as path from "node:path";
 import * as vscode from "vscode";
-import type { Activity } from "./activity";
+import type { Activity } from "../shared/activity";
 import { AFTER_UPLOAD, type AfterUpload, DEFAULT_AFTER } from "./protocol";
 
 export const PROJECT_FILE = "project.pros";

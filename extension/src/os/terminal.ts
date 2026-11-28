@@ -5,9 +5,9 @@
  */
 
 import * as vscode from "vscode";
-import type { Activity } from "./activity";
+import type { Activity } from "../shared/activity";
 import type { Bootstrap } from "./bootstrap";
-import type { Cli, CliRecord, Session } from "./cli";
+import type { Cli, CliRecord, Session } from "../shared/cli";
 import type { CrashLog } from "./crashes";
 import type { Devices } from "./device";
 import type { Projects } from "./project";

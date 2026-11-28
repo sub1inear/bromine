@@ -7,7 +7,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import type { Bootstrap } from "./bootstrap";
-import type { Cli } from "./cli";
+import type { Cli } from "../shared/cli";
 import type { Project, Projects } from "./project";
 
 const TASK_TYPE = "bromine";

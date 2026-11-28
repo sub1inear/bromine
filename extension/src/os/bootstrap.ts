@@ -13,8 +13,8 @@ import type { IncomingMessage } from "node:http";
 import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
 import * as vscode from "vscode";
-import type { Activity, Report } from "./activity";
-import { type Cli, type CliRecord, CliError, progressFraction } from "./cli";
+import type { Activity, Report } from "../shared/activity";
+import { type Cli, type CliRecord, CliError, progressFraction } from "../shared/cli";
 import * as pin from "./pin.json";
 
 const RELEASES = "https://github.com/sub1inear/bromine-os/releases/download";

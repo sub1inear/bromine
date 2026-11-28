@@ -5,7 +5,7 @@
  */
 
 import * as vscode from "vscode";
-import type { Cli } from "./cli";
+import type { Cli } from "../shared/cli";
 import type { Devices, Port } from "./device";
 import type { DeviceView, ProgramView } from "./protocol";
 

@@ -12,7 +12,7 @@ import {
   type ProjectView,
   ROBOT_NAME_LIMIT,
   TEAM_NUMBER_LIMIT,
-} from "../protocol";
+} from "../os/protocol";
 import { ago, button, bytes, type Child, h, icon, iconButton, listen, mount, run } from "./dom";
 
 const HOT_WARNING = 0.9;
