@@ -2,7 +2,7 @@
   "name": "bromine",
   "displayName": "Bromine",
   "description": "Build and upload PROS projects with a rewritten kernel and extension",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "publisher": "sublinear",
   "repository": {
     "type": "git",
