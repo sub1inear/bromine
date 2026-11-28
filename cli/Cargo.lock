@@ -132,7 +132,7 @@ dependencies = [
 
 [[package]]
 name = "bromine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "bromine-project",
@@ -150,7 +150,7 @@ dependencies = [
 
 [[package]]
 name = "bromine-project"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "glob",
@@ -162,7 +162,7 @@ dependencies = [
 
 [[package]]
 name = "bromine-serial"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -177,7 +177,7 @@ dependencies = [
 
 [[package]]
 name = "bromine-toolchain"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "lzma-rust2",
