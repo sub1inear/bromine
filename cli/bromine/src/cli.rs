@@ -202,6 +202,24 @@ pub struct BuildCompileCommandsArgs {
 pub enum PathCommand {
     #[command(about = "List the routes in a project")]
     List(PathListArgs),
+    #[command(about = "Print a route's segments and markers")]
+    Show(PathShowArgs),
+    #[command(about = "Answer route requests from a host, one JSON object per line")]
+    Serve(PathServeArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct PathShowArgs {
+    #[arg(help = "Route function name")]
+    pub route: String,
+    #[command(flatten)]
+    pub project: ProjectArg,
+}
+
+#[derive(Debug, Args)]
+pub struct PathServeArgs {
+    #[arg(long, help = "Read requests from stdin and write responses to stdout")]
+    pub stdio: bool,
 }
 
 #[derive(Debug, Args)]

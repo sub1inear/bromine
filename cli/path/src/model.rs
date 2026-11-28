@@ -6,9 +6,9 @@
 
 use std::path::PathBuf;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TextRange {
     pub start: usize,
     pub end: usize,
@@ -19,16 +19,18 @@ pub struct TextRange {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Length {
     pub inches: f64,
+    pub range: TextRange,
     pub unit: &'static str,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Angle {
     pub degrees: f64,
+    pub range: TextRange,
     pub unit: &'static str,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum MotionKind {
     SetPose,
@@ -42,7 +44,7 @@ pub enum MotionKind {
     SwingBy,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DriveSide {
     Left,
@@ -72,11 +74,13 @@ pub struct Segment {
     pub kind: MotionKind,
     pub function: String,
     pub receiver: String,
+    pub access: String,
     pub asynchronous: bool,
     pub editable: bool,
     pub target: Option<Target>,
     pub side: Option<DriveSide>,
     pub settings: Option<String>,
+    pub statement: TextRange,
     pub range: TextRange,
 }
 
@@ -89,7 +93,7 @@ pub struct Marker {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Item {
-    Segment(Segment),
+    Segment(Box<Segment>),
     Marker(Marker),
 }
 
@@ -104,7 +108,7 @@ pub struct Route {
 impl Route {
     pub fn segments(&self) -> impl Iterator<Item = &Segment> {
         self.items.iter().filter_map(|item| match item {
-            Item::Segment(segment) => Some(segment),
+            Item::Segment(segment) => Some(segment.as_ref()),
             Item::Marker(_) => None,
         })
     }

@@ -32,6 +32,7 @@ const PARENTHESIZED_EXPRESSION: &str = "parenthesized_expression";
 const COMMENT: &str = "comment";
 const NEGATE: &str = "-";
 const SCOPE: &str = "::";
+const MEMBER_ACCESS: &str = ".";
 const POINT_TYPE: &str = "Point";
 const POSE_TYPE: &str = "Pose";
 const LEFT: &str = "Left";
@@ -124,7 +125,9 @@ impl Reader<'_> {
             let single = calls.len() == 1;
             for (node, call) in calls {
                 let editable = single && direct == Some(node);
-                items.push(Item::Segment(self.segment(node, &call, editable)));
+                items.push(Item::Segment(Box::new(
+                    self.segment(statement, node, &call, editable),
+                )));
             }
         }
         items
@@ -185,12 +188,15 @@ impl Reader<'_> {
         (expression.kind() == CALL_EXPRESSION).then_some(expression)
     }
 
-    fn segment(&self, node: Node, call: &Call, editable: bool) -> Segment {
-        let receiver = node
-            .child_by_field_name("function")
-            .and_then(|function| function.child_by_field_name("argument"))
-            .map(|receiver| self.text(receiver).to_owned())
-            .unwrap_or_default();
+    fn segment(&self, statement: Node, node: Node, call: &Call, editable: bool) -> Segment {
+        let function = node.child_by_field_name("function");
+        let field_text = |name: &str| {
+            function
+                .and_then(|function| function.child_by_field_name(name))
+                .map(|child| self.text(child).to_owned())
+        };
+        let receiver = field_text("argument").unwrap_or_default();
+        let access = field_text("operator").unwrap_or_else(|| MEMBER_ACCESS.to_owned());
         let arguments = node
             .child_by_field_name("arguments")
             .map(named_children)
@@ -199,11 +205,13 @@ impl Reader<'_> {
             kind: call.kind,
             function: call.function.to_owned(),
             receiver,
+            access,
             asynchronous: call.asynchronous,
             editable,
             target: None,
             side: None,
             settings: None,
+            statement: range(statement),
             range: range(node),
         };
         let resolved = arguments.len() <= call.arguments.len()
@@ -323,12 +331,12 @@ impl Reader<'_> {
 
     fn length(&self, node: Node) -> Option<Length> {
         let (value, suffix) = self.literal(node)?;
-        units::length(value, &suffix)
+        units::length(value, &suffix, range(node))
     }
 
     fn angle(&self, node: Node) -> Option<Angle> {
         let (value, suffix) = self.literal(node)?;
-        units::angle(value, &suffix)
+        units::angle(value, &suffix, range(node))
     }
 
     fn side(&self, node: Node) -> Option<DriveSide> {

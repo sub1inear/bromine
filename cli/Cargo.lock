@@ -165,6 +165,7 @@ version = "0.2.0"
 dependencies = [
  "anyhow",
  "serde",
+ "serde_json",
  "tree-sitter",
  "tree-sitter-cpp",
 ]

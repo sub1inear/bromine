@@ -34,6 +34,16 @@ impl Dialect {
     pub fn call(&self, function: &str) -> Option<&Call> {
         self.calls.iter().find(|call| call.function == function)
     }
+
+    pub fn function(&self, kind: MotionKind, asynchronous: bool) -> Option<&Call> {
+        let kind = match kind {
+            MotionKind::MoveToPose => MotionKind::MoveToPoint,
+            other => other,
+        };
+        self.calls
+            .iter()
+            .find(|call| call.kind == kind && call.asynchronous == asynchronous)
+    }
 }
 
 const fn call(

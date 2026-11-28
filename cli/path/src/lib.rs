@@ -6,8 +6,10 @@
 
 pub mod dialect;
 pub mod discover;
+pub mod edit;
 pub mod model;
 pub mod parse;
+pub mod session;
 mod units;
 
 pub use dialect::{BROMINE, Dialect};

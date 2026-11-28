@@ -6,7 +6,7 @@
 
 use std::f64::consts::PI;
 
-use crate::model::{Angle, Length};
+use crate::model::{Angle, Length, TextRange};
 
 const INCHES_PER_FOOT: f64 = 12.0;
 const INCHES_PER_TILE: f64 = 24.0;
@@ -15,6 +15,11 @@ const INCHES_PER_CENTIMETER: f64 = 1.0 / 2.54;
 const INCHES_PER_MILLIMETER: f64 = 1.0 / 25.4;
 const DEGREES_PER_RADIAN: f64 = 180.0 / PI;
 const DEGREES_PER_REVOLUTION: f64 = 360.0;
+const LITERAL_DECIMALS: usize = 3;
+const NEGATIVE_ZERO: &str = "-0";
+const ZERO: &str = "0";
+pub const DEFAULT_LENGTH_UNIT: &str = "in";
+pub const DEFAULT_ANGLE_UNIT: &str = "deg";
 
 const LENGTH_UNITS: &[(&str, f64)] = &[
     ("in", 1.0),
@@ -39,16 +44,40 @@ fn lookup(units: &'static [(&'static str, f64)], suffix: &str) -> Option<(&'stat
         .map(|(unit, factor)| (*unit, *factor))
 }
 
-pub fn length(value: f64, suffix: &str) -> Option<Length> {
+pub fn length(value: f64, suffix: &str, range: TextRange) -> Option<Length> {
     lookup(LENGTH_UNITS, suffix).map(|(unit, factor)| Length {
         inches: value * factor,
         unit,
+        range,
     })
 }
 
-pub fn angle(value: f64, suffix: &str) -> Option<Angle> {
+fn factor(units: &[(&str, f64)], unit: &str) -> f64 {
+    units
+        .iter()
+        .find(|(known, _)| *known == unit)
+        .map_or(1.0, |(_, factor)| *factor)
+}
+
+fn literal(value: f64, unit: &str) -> String {
+    let text = format!("{value:.LITERAL_DECIMALS$}");
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    let text = if text == NEGATIVE_ZERO { ZERO } else { text };
+    format!("{text}_{unit}")
+}
+
+pub fn length_literal(inches: f64, unit: &str) -> String {
+    literal(inches / factor(LENGTH_UNITS, unit), unit)
+}
+
+pub fn angle_literal(degrees: f64, unit: &str) -> String {
+    literal(degrees / factor(ANGLE_UNITS, unit), unit)
+}
+
+pub fn angle(value: f64, suffix: &str, range: TextRange) -> Option<Angle> {
     lookup(ANGLE_UNITS, suffix).map(|(unit, factor)| Angle {
         degrees: value * factor,
         unit,
+        range,
     })
 }
