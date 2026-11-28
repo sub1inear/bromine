@@ -363,7 +363,7 @@ function getDebugConfiguration(type: DebuggerType, exe: string, project: string)
 export function activate(context: vscode.ExtensionContext) {
 	const updateProjects = async () => {
 		const hasProject = (await findProjects()).length > 0;
-		await vscode.commands.executeCommand('setContext', 'bromine-sim.hasProject', hasProject);
+		await vscode.commands.executeCommand('setContext', 'bromine.sim.hasProject', hasProject);
 	};
 
 	const watcher = vscode.workspace.createFileSystemWatcher('**/project.pros', false, true, false);
@@ -414,7 +414,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	};
 
-	const run = vscode.commands.registerCommand('bromine-sim.run', async () => {
+	const run = vscode.commands.registerCommand('bromine.sim.run', async () => {
 		const sim = await buildSim();
 		if (!sim) {
 			return;
@@ -424,7 +424,7 @@ export function activate(context: vscode.ExtensionContext) {
 		simTerminal.show();
 	});
 
-	const debug = vscode.commands.registerCommand('bromine-sim.debug', async () => {
+	const debug = vscode.commands.registerCommand('bromine.sim.debug', async () => {
 		const debuggerType = await pickDebugger();
 		if (!debuggerType) {
 			return;

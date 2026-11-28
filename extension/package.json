@@ -261,16 +261,16 @@
         "icon": "$(close)"
       },
       {
-        "command": "bromine-sim.run",
+        "command": "bromine.sim.run",
         "title": "Run Sim",
         "category": "Bromine Sim",
-        "enablement": "bromine-sim.hasProject"
+        "enablement": "bromine.sim.hasProject"
       },
       {
-        "command": "bromine-sim.debug",
+        "command": "bromine.sim.debug",
         "title": "Debug Sim",
         "category": "Bromine Sim",
-        "enablement": "bromine-sim.hasProject"
+        "enablement": "bromine.sim.hasProject"
       }
     ],
     "walkthroughs": [
@@ -486,12 +486,12 @@
           "when": "bromine.busy"
         },
         {
-          "command": "bromine-sim.run",
-          "when": "bromine-sim.hasProject"
+          "command": "bromine.sim.run",
+          "when": "bromine.sim.hasProject"
         },
         {
-          "command": "bromine-sim.debug",
-          "when": "bromine-sim.hasProject"
+          "command": "bromine.sim.debug",
+          "when": "bromine.sim.hasProject"
         }
       ],
       "editor/title": [
@@ -511,13 +511,13 @@
           "group": "navigation@3"
         },
         {
-          "command": "bromine-sim.run",
-          "when": "bromine-sim.hasProject",
+          "command": "bromine.sim.run",
+          "when": "bromine.sim.hasProject",
           "group": "navigation@4"
         },
         {
-          "command": "bromine-sim.debug",
-          "when": "bromine-sim.hasProject",
+          "command": "bromine.sim.debug",
+          "when": "bromine.sim.hasProject",
           "group": "navigation@5"
         }
       ],
