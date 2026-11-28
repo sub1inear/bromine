@@ -104,6 +104,8 @@ pub enum Command {
     Toolchain(ToolchainCommand),
     #[command(subcommand, about = "Manage the pros command that forwards to bromine")]
     Shim(ShimCommand),
+    #[command(about = "Open Bromine Path or Scope in a browser")]
+    Ui(UiArgs),
     #[command(about = "Check the toolchain, project, devices and depots")]
     Doctor(DoctorArgs),
 }
@@ -124,6 +126,28 @@ pub struct ShimArgs {
         help = "Directory for the shim (default: the directory of bromine)"
     )]
     pub dir: Option<PathBuf>,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+pub enum UiApp {
+    Path,
+    Scope,
+}
+
+#[derive(Debug, Args)]
+pub struct UiArgs {
+    #[arg(value_enum, default_value = "path", help = "Tool to open")]
+    pub app: UiApp,
+    #[command(flatten)]
+    pub project: ProjectArg,
+    #[arg(
+        long,
+        value_name = "DIRECTORY",
+        help = "Serve a local UI build instead of the downloaded one"
+    )]
+    pub ui_dir: Option<PathBuf>,
+    #[arg(long, help = "Print the address without opening a browser")]
+    pub no_open: bool,
 }
 
 #[derive(Debug, Args)]

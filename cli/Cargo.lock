@@ -142,6 +142,7 @@ dependencies = [
  "ctrlc",
  "directories",
  "flate2",
+ "getrandom",
  "semver",
  "serde",
  "serde_json",
