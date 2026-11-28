@@ -1,0 +1,64 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ */
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result};
+
+use crate::dialect::Dialect;
+use crate::model::Route;
+use crate::parse;
+
+const SOURCE_EXTENSIONS: &[&str] = &["cpp", "cc", "cxx", "hpp", "hh", "hxx", "h"];
+const SKIPPED_DIRECTORIES: &[&str] = &["bin", "firmware", "build", "node_modules", "target"];
+const HIDDEN_PREFIX: char = '.';
+
+fn is_source(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            SOURCE_EXTENSIONS
+                .iter()
+                .any(|known| known.eq_ignore_ascii_case(extension))
+        })
+}
+
+fn is_skipped(name: &str) -> bool {
+    name.starts_with(HIDDEN_PREFIX) || SKIPPED_DIRECTORIES.contains(&name)
+}
+
+fn source_files(directory: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
+    let entries =
+        fs::read_dir(directory).with_context(|| format!("reading {}", directory.display()))?;
+    for entry in entries {
+        let entry = entry.with_context(|| format!("reading {}", directory.display()))?;
+        let path = entry.path();
+        let name = entry.file_name();
+        if entry.file_type()?.is_dir() {
+            if !is_skipped(&name.to_string_lossy()) {
+                source_files(&path, files)?;
+            }
+        } else if is_source(&path) {
+            files.push(path);
+        }
+    }
+    Ok(())
+}
+
+pub fn routes(project: &Path, dialect: &Dialect) -> Result<Vec<Route>> {
+    let mut files = Vec::new();
+    source_files(project, &mut files)?;
+    files.sort();
+    let mut routes = Vec::new();
+    for file in files {
+        let source =
+            fs::read_to_string(&file).with_context(|| format!("reading {}", file.display()))?;
+        let relative = file.strip_prefix(project).unwrap_or(&file);
+        routes.extend(parse::routes(&source, relative, dialect)?);
+    }
+    Ok(routes)
+}

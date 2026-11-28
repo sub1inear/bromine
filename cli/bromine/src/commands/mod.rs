@@ -7,6 +7,7 @@
 mod conductor;
 mod doctor;
 mod make;
+mod path;
 mod serial;
 mod shim;
 mod terminal;
@@ -41,6 +42,7 @@ pub fn run(command: Command, options: TemplateOptions, out: &Output) -> Result<(
         Command::Toolchain(command) => toolchain::run(command, out),
         Command::Shim(command) => shim::run(command, out),
         Command::Doctor(args) => doctor::doctor(args, out),
+        Command::Path(command) => path::run(command, out),
         Command::Ui(args) => ui::ui(args, out),
     }
 }

@@ -104,6 +104,8 @@ pub enum Command {
     Toolchain(ToolchainCommand),
     #[command(subcommand, about = "Manage the pros command that forwards to bromine")]
     Shim(ShimCommand),
+    #[command(subcommand, about = "Read and edit autonomous routes")]
+    Path(PathCommand),
     #[command(about = "Open Bromine Path or Scope in a browser")]
     Ui(UiArgs),
     #[command(about = "Check the toolchain, project, devices and depots")]
@@ -194,6 +196,18 @@ pub struct BuildCompileCommandsArgs {
         help = "Targets and variables passed to make"
     )]
     pub build_args: Vec<String>,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PathCommand {
+    #[command(about = "List the routes in a project")]
+    List(PathListArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct PathListArgs {
+    #[command(flatten)]
+    pub project: ProjectArg,
 }
 
 #[derive(Debug, Subcommand)]
