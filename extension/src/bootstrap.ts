@@ -13,8 +13,8 @@ import type { IncomingMessage } from "node:http";
 import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
 import * as vscode from "vscode";
-import type { Activity } from "./activity";
-import { type Cli, type CliRecord, CliError } from "./cli";
+import type { Activity, Report } from "./activity";
+import { type Cli, type CliRecord, CliError, progressFraction } from "./cli";
 import * as pin from "./pin.json";
 
 const RELEASES = "https://github.com/sub1inear/bromine-os/releases/download";
@@ -28,7 +28,6 @@ const MAX_REDIRECTS = 8;
 const HTTP_OK = 200;
 const HTTP_REDIRECT_MIN = 300;
 const HTTP_REDIRECT_MAX = 399;
-const PERCENT = 100;
 const TOOLCHAIN_LIST = ["toolchain", "list"];
 const TOOLCHAIN_INSTALL = ["toolchain", "install"];
 const TOOLCHAIN_LIST_KIND = "toolchain-list";
@@ -54,8 +53,6 @@ interface ToolchainRow {
   readonly installed: boolean;
   readonly pinned: boolean;
 }
-
-type Report = (message: string, fraction?: number) => void;
 
 function isWindows(): boolean {
   return process.platform === "win32";
@@ -226,13 +223,7 @@ export class Bootstrap {
     const executable = path.join(directory, executableName());
     if (!(await exists(executable))) {
       await this.activity.run(`Installing bromine ${release.version}`, async (progress) => {
-        await this.install(release, root, directory, (message, fraction) => {
-          progress(
-            fraction === undefined
-              ? message
-              : `${message} ${String(Math.floor(fraction * PERCENT))}%`,
-          );
-        });
+        await this.install(release, root, directory, progress);
       });
     }
     this.cli.useManaged(executable);
@@ -300,10 +291,7 @@ export class Bootstrap {
         if (record.type !== "progress") {
           return;
         }
-        const percent = record.total
-          ? ` ${String(Math.floor((record.done / record.total) * PERCENT))}%`
-          : "";
-        progress(`${record.task}${percent}`);
+        progress(record.task, progressFraction(record));
       };
       try {
         await this.cli.runChecked(TOOLCHAIN_INSTALL, { token, onRecord });

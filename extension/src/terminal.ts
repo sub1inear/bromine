@@ -32,6 +32,7 @@ const ERASE = "\b \b";
 const INTERRUPT = "\x03";
 const ESCAPE = "\x1b";
 const PRINTABLE = " ";
+const CLEAR = "\x1b[2J\x1b[3J\x1b[H";
 const KILL_TIMEOUT = 2000;
 
 function terminalText(text: string): string {
@@ -143,6 +144,11 @@ class BrainPty implements vscode.Pseudoterminal {
     }
   }
 
+  clear(): void {
+    this.line = "";
+    this.write(CLEAR);
+  }
+
   private stop(): void {
     if (this.ended || this.stopping || !this.session) {
       return;
@@ -194,6 +200,10 @@ export class BrainTerminal implements vscode.Disposable {
 
   dispose(): void {
     this.current?.terminal.dispose();
+  }
+
+  clear(): void {
+    this.current?.pty.clear();
   }
 
   async open(): Promise<void> {

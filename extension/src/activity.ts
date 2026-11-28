@@ -10,8 +10,9 @@ const CANCEL_COMMAND = "bromine.cancel";
 const BUSY_CONTEXT = "bromine.busy";
 const PROGRESS_DELAY = 500;
 const STATUS_TIMEOUT = 5000;
+const PERCENT = 100;
 
-export type Report = (message: string) => void;
+export type Report = (message: string, fraction?: number) => void;
 
 export interface Action {
   readonly label: string;
@@ -26,8 +27,11 @@ interface Running {
 
 export class Activity implements vscode.Disposable {
   private running: Running | undefined;
-  private progress: vscode.Progress<{ message?: string }> | undefined;
+  private progress: vscode.Progress<{ message?: string; increment?: number }> | undefined;
+  private replace: (() => void) | undefined;
   private message: string | undefined;
+  private fraction: number | undefined;
+  private shown = 0;
   private status: vscode.Disposable | undefined;
   private readonly failures = new Set<string>();
   private readonly disposables: vscode.Disposable[];
@@ -52,14 +56,15 @@ export class Activity implements vscode.Disposable {
     let task: Promise<T>;
     if (outer) {
       this.report(label);
-      task = work((message) => {
-        this.report(`${label}: ${message}`);
+      task = work((message, fraction) => {
+        this.report(`${label}: ${message}`, fraction);
       }, source.token);
     } else {
       void vscode.commands.executeCommand("setContext", BUSY_CONTEXT, true);
       this.message = undefined;
-      task = work((message) => {
-        this.report(message);
+      this.fraction = undefined;
+      task = work((message, fraction) => {
+        this.report(message, fraction);
       }, source.token);
       this.notify(running, task);
     }
@@ -72,6 +77,7 @@ export class Activity implements vscode.Disposable {
         this.report(outer.label);
       } else {
         this.progress = undefined;
+        this.replace = undefined;
         void vscode.commands.executeCommand("setContext", BUSY_CONTEXT, false);
       }
     }
@@ -129,32 +135,57 @@ export class Activity implements vscode.Disposable {
       done = true;
     });
     setTimeout(() => {
-      if (done) {
-        return;
+      if (!done) {
+        this.show(running, settled);
       }
-      void vscode.window.withProgress(
-        {
-          location: vscode.ProgressLocation.Notification,
-          title: running.label,
-          cancellable: true,
-        },
-        (progress, token) => {
-          token.onCancellationRequested(() => {
-            running.source.cancel();
-          });
-          this.progress = progress;
-          if (this.message !== undefined) {
-            progress.report({ message: this.message });
-          }
-          return settled;
-        },
-      );
     }, PROGRESS_DELAY);
   }
 
-  private report(message: string): void {
+  private show(running: Running, settled: Promise<undefined>): void {
+    void vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: running.label,
+        cancellable: true,
+      },
+      (progress, token) => {
+        token.onCancellationRequested(() => {
+          running.source.cancel();
+        });
+        return new Promise<undefined>((resolve) => {
+          void settled.then(resolve);
+          this.replace = () => {
+            this.progress = undefined;
+            resolve(undefined);
+            this.show(running, settled);
+          };
+          this.progress = progress;
+          this.shown = 0;
+          if (this.message !== undefined) {
+            this.report(this.message, this.fraction);
+          }
+        });
+      },
+    );
+  }
+
+  private report(message: string, fraction?: number): void {
     this.message = message;
-    this.progress?.report({ message });
+    this.fraction = fraction;
+    if (!this.progress) {
+      return;
+    }
+    if (fraction === undefined) {
+      this.progress.report({ message });
+      return;
+    }
+    const percent = Math.min(PERCENT, Math.max(0, fraction * PERCENT));
+    if (percent < this.shown) {
+      this.replace?.();
+      return;
+    }
+    this.progress.report({ message, increment: percent - this.shown });
+    this.shown = percent;
   }
 
   private showStatus(text: string): void {

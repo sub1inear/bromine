@@ -58,6 +58,10 @@ export class CliError extends Error {
   }
 }
 
+export function progressFraction(record: CliRecord & { type: "progress" }): number | undefined {
+  return record.total ? record.done / record.total : undefined;
+}
+
 function parseRecord(line: string): CliRecord | undefined {
   let value: unknown;
   try {

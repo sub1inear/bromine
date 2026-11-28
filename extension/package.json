@@ -65,6 +65,11 @@
           "type": "boolean",
           "default": false,
           "markdownDescription": "Auto-open terminal after uploading."
+        },
+        "bromine.upload.clearTerminal": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Clear the terminal when an upload starts."
         }
       }
     },

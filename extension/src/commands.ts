@@ -11,7 +11,7 @@ import * as vscode from "vscode";
 import type { Activity } from "./activity";
 import type { Bootstrap } from "./bootstrap";
 import type { BuildOutput } from "./build";
-import type { Cli, CliRecord, RunOutcome } from "./cli";
+import { type Cli, type CliRecord, progressFraction, type RunOutcome } from "./cli";
 import { isSlotRef, nodePort } from "./brain";
 import type { Devices } from "./device";
 import type { Project, Projects, Template } from "./project";
@@ -34,7 +34,6 @@ import {
   templateSpec,
 } from "./templates";
 
-const PERCENT = 100;
 const CAPTURE_FILE = "capture.png";
 const END_OF_OPTIONS = "--";
 const DEFAULT_TARGET = "v5";
@@ -48,6 +47,7 @@ const DOCTOR_KIND = "doctor";
 const SECTION = "bromine";
 const SAVE_SETTING = "build.saveFiles";
 const TERMINAL_SETTING = "upload.openTerminal";
+const CLEAR_SETTING = "upload.clearTerminal";
 const DOCTOR_ICONS: Readonly<Record<string, string>> = {
   ok: "pass",
   skipped: "circle-slash",
@@ -58,6 +58,7 @@ const DOCTOR_ICONS: Readonly<Record<string, string>> = {
 export interface CommandHooks {
   readonly deviceChanged: (port?: string) => void;
   readonly openTerminal: () => Promise<void>;
+  readonly clearTerminal: () => void;
 }
 
 interface Variable {
@@ -88,11 +89,7 @@ function progressMessage(title: string, record: CliRecord & { type: "progress" }
     const rest = task.slice(verb.length + 1);
     task = rest.charAt(0).toUpperCase() + rest.slice(1);
   }
-  if (!record.total) {
-    return task;
-  }
-  const percent = Math.min(PERCENT, Math.floor((record.done / record.total) * PERCENT));
-  return `${task} ${String(percent)}%`;
+  return task;
 }
 
 function plural(count: number, noun: string): string {
@@ -230,7 +227,7 @@ export class Commands implements vscode.Disposable {
     const outcome = await this.activity.run(title, async (report, token) => {
       const onRecord = (record: CliRecord): void => {
         if (record.type === "progress") {
-          report(progressMessage(title, record));
+          report(progressMessage(title, record), progressFraction(record));
         } else if (record.type === "output") {
           if (options.build) {
             this.output.line(record.text);
@@ -318,6 +315,9 @@ export class Commands implements vscode.Disposable {
       return;
     }
     const args = ["upload", project.root.fsPath, ...port];
+    if (vscode.workspace.getConfiguration(SECTION).get<boolean>(CLEAR_SETTING, true)) {
+      this.hooks.clearTerminal();
+    }
     if (await this.task(`Uploading ${project.name}`, args, { project })) {
       this.activity.succeed(`Uploaded ${project.name}`);
       this.hooks.deviceChanged(port[0]);

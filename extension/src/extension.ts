@@ -50,6 +50,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         brain.refresh(port);
       },
       openTerminal: () => terminal.open(),
+      clearTerminal: () => {
+        terminal.clear();
+      },
     },
     activity,
     log,
