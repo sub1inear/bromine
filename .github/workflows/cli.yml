@@ -122,7 +122,11 @@ jobs:
         run: |
           "dist/$PACKAGE/bromine" --version
           if [ "$RUNNER_OS" = Linux ]; then
-            file "dist/$PACKAGE/bromine" | grep -E 'static(-pie)? linked'
+            file "dist/$PACKAGE/bromine"
+            if readelf -lW "dist/$PACKAGE/bromine" | grep -F 'program interpreter' ||
+              readelf -dW "dist/$PACKAGE/bromine" | grep -F '(NEEDED)'; then
+              exit 1
+            fi
           fi
 
       - uses: actions/upload-artifact@v7
