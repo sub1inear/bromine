@@ -122,35 +122,18 @@ impl Toolchains {
         downloader: &dyn Downloader,
         progress: &mut dyn FnMut(Stage),
     ) -> Result<()> {
-        let archive = self.downloads.join(component.file_name());
-        if !matches_hash(&archive, component.sha256)? {
-            let partial = with_suffix(&archive, PARTIAL_SUFFIX);
-            downloader.download(component.url, &partial, &mut |done, total| {
-                progress(Stage::Downloading { done, total })
-            })?;
-            progress(Stage::Verifying);
-            if !matches_hash(&partial, component.sha256)? {
-                fs::remove_file(&partial).ok();
-                bail!(
-                    "{} does not match its pinned SHA-256; the download may be corrupt or tampered with",
-                    component.url
-                );
-            }
-            fs::rename(&partial, &archive)
-                .with_context(|| format!("renaming {}", partial.display()))?;
-        }
-        progress(Stage::Extracting);
-        let staging = self
-            .root
-            .join(format!("{STAGING_PREFIX}{}", component.directory));
-        remove_directory(&staging)?;
-        fs::create_dir_all(&staging).with_context(|| format!("creating {}", staging.display()))?;
-        extract::unpack(&archive, component.format, &staging)?;
-        let content = extract::single_directory(&staging)?.unwrap_or_else(|| staging.clone());
-        let destination = self.location(component);
-        remove_directory(&destination)?;
-        rename_with_retry(&content, &destination)?;
-        remove_directory(&staging)?;
+        let archive = Archive {
+            url: component.url,
+            sha256: component.sha256,
+            format: component.format,
+        };
+        install_archive(
+            &archive,
+            &self.downloads,
+            &self.location(component),
+            downloader,
+            progress,
+        )?;
         if !self.is_installed(component) {
             bail!(
                 "{} {} unpacked without its expected tools",
@@ -172,6 +155,59 @@ impl Toolchains {
         }
         path
     }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Archive<'a> {
+    pub url: &'a str,
+    pub sha256: &'a str,
+    pub format: Format,
+}
+
+impl Archive<'_> {
+    pub fn file_name(&self) -> &str {
+        self.url.rsplit('/').next().unwrap_or(self.url)
+    }
+}
+
+pub fn install_archive(
+    archive: &Archive,
+    downloads: &Path,
+    destination: &Path,
+    downloader: &dyn Downloader,
+    progress: &mut dyn FnMut(Stage),
+) -> Result<()> {
+    let file = downloads.join(archive.file_name());
+    if !matches_hash(&file, archive.sha256)? {
+        fs::create_dir_all(downloads)
+            .with_context(|| format!("creating {}", downloads.display()))?;
+        let partial = with_suffix(&file, PARTIAL_SUFFIX);
+        downloader.download(archive.url, &partial, &mut |done, total| {
+            progress(Stage::Downloading { done, total })
+        })?;
+        progress(Stage::Verifying);
+        if !matches_hash(&partial, archive.sha256)? {
+            fs::remove_file(&partial).ok();
+            bail!(
+                "{} does not match its pinned SHA-256; the download may be corrupt or tampered with",
+                archive.url
+            );
+        }
+        fs::rename(&partial, &file).with_context(|| format!("renaming {}", partial.display()))?;
+    }
+    progress(Stage::Extracting);
+    let name = destination
+        .file_name()
+        .context("install destination has no directory name")?
+        .to_string_lossy();
+    let staging = destination.with_file_name(format!("{STAGING_PREFIX}{name}"));
+    remove_directory(&staging)?;
+    fs::create_dir_all(&staging).with_context(|| format!("creating {}", staging.display()))?;
+    extract::unpack(&file, archive.format, &staging)?;
+    let content = extract::single_directory(&staging)?.unwrap_or_else(|| staging.clone());
+    remove_directory(destination)?;
+    rename_with_retry(&content, destination)?;
+    remove_directory(&staging)
 }
 
 fn matches_hash(path: &Path, expected: &str) -> Result<bool> {

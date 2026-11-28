@@ -18,6 +18,7 @@ const TEMPLATES: &str = "templates";
 const DEPOTS: &str = "depots";
 const DOWNLOADS: &str = "downloads";
 const TOOLCHAINS: &str = "toolchains";
+const UI: &str = "ui";
 const PROS_CLI_APPLICATION: &str = "PROS";
 const PROS_CLI_POSIX_APPLICATION: &str = "pros";
 const PROS_CLI_CONDUCTOR: &str = "conductor.pros";
@@ -69,6 +70,10 @@ impl Locations {
 
     pub fn toolchains(&self) -> Toolchains {
         Toolchains::new(self.local_data.join(TOOLCHAINS), self.downloads())
+    }
+
+    pub fn ui(&self, version: &str) -> PathBuf {
+        self.local_data.join(UI).join(version)
     }
 
     pub fn pros_cli_conductor() -> Option<PathBuf> {

@@ -11,7 +11,9 @@ use anyhow::{Context, Result, bail};
 use serde::Serialize;
 
 use crate::cli::{UiApp, UiArgs};
+use crate::locations::Locations;
 use crate::output::Output;
+use crate::ui_bundle;
 use crate::ui_server::UiServer;
 
 const UI_KIND: &str = "ui";
@@ -29,7 +31,15 @@ pub fn ui(args: UiArgs, out: &Output) -> Result<()> {
     if !project.exists() {
         bail!("cannot open project {}", project.display());
     }
-    let server = UiServer::bind(args.ui_dir)?;
+    let root = match args.ui_dir {
+        Some(directory) => Some(directory),
+        None if ui_bundle::is_pinned() => Some(ui_bundle::ensure(&Locations::new()?, out)?),
+        None => {
+            out.warn("this build has no pinned UI bundle; pass --ui-dir to serve a local build");
+            None
+        }
+    };
+    let server = UiServer::bind(root)?;
     let app = app_name(args.app);
     let serving = Serving {
         app,

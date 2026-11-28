@@ -16,6 +16,7 @@ mod make;
 mod output;
 mod scratch;
 mod shim;
+mod ui_bundle;
 mod ui_server;
 
 use std::process::ExitCode;
