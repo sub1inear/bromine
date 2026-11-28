@@ -4,18 +4,21 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::ffi::{OsStr, OsString};
+use std::fs;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
 
-use crate::compile_commands::{self, Capture, Compilation, Destination, Language};
+use crate::compile_commands::{self, Capture, Compilation, Destination, Language, WRAPPER_COMMAND};
 use crate::executables::{self, PATH_VARIABLE};
 use crate::locations::Locations;
 use crate::output::Output;
@@ -30,6 +33,12 @@ const BINDIR_VARIABLE: &str = "BINDIR";
 const SANDBOX_PREFIX: &str = "bromine-sandbox-";
 const STDOUT: &str = "stdout";
 const STDERR: &str = "stderr";
+const DRY_RUN_FLAG: &str = "--dry-run";
+const OUTPUT_FLAG: &str = " -o ";
+const QUOTE_CHARACTERS: [char; 3] = ['"', '\'', ','];
+const COMPILE_TASK: &str = "Compiling";
+const FINAL_STEPS: u64 = 1;
+const POLL_INTERVAL: Duration = Duration::from_millis(100);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Echo {
@@ -76,16 +85,27 @@ pub fn build(directory: &Path, build: Build, out: &Output) -> Result<Outcome> {
         .sandbox
         .then(|| Scratch::new(SANDBOX_PREFIX))
         .transpose()?;
-    let mut command = command()?;
-    command.current_dir(directory).args(&build.args);
-    if let Some(sandbox) = &sandbox {
-        command.arg(format!(
-            "{BINDIR_VARIABLE}={}",
-            compile_commands::make_path(sandbox.path())
-        ));
-    }
-    capture.configure(&mut command)?;
-    let status = execute(command, build.echo, out)?;
+    let prepare = |flags: &[&str]| -> Result<Command> {
+        let mut command = command()?;
+        command.current_dir(directory).args(flags).args(&build.args);
+        if let Some(sandbox) = &sandbox {
+            command.arg(format!(
+                "{BINDIR_VARIABLE}={}",
+                compile_commands::make_path(sandbox.path())
+            ));
+        }
+        capture.configure(&mut command)?;
+        Ok(command)
+    };
+    let planned = match out.json() && build.echo == Echo::Show {
+        true => planned(prepare(&[DRY_RUN_FLAG])?),
+        false => 0,
+    };
+    let watch = (planned > 0).then(|| Watch {
+        directory: capture.directory(),
+        total: planned + FINAL_STEPS,
+    });
+    let status = execute(prepare(&[])?, build.echo, out, watch)?;
 
     let compilations = capture.compilations()?;
     let destination = build
@@ -134,7 +154,50 @@ fn sysroot(directory: &Path, language: Language) -> Result<Vec<String>> {
     Ok(compile_commands::search_list(&text))
 }
 
-fn execute(mut command: Command, echo: Echo, out: &Output) -> Result<ExitStatus> {
+fn planned(mut command: Command) -> u64 {
+    let Ok(output) = command.stdin(Stdio::null()).stderr(Stdio::null()).output() else {
+        return 0;
+    };
+    if !output.status.success() {
+        return 0;
+    }
+    let marker = format!(" {WRAPPER_COMMAND} ");
+    let text = String::from_utf8_lossy(&output.stdout);
+    let outputs: BTreeSet<&str> = text
+        .lines()
+        .filter_map(|line| line.split_once(&marker))
+        .map(|(_, rest)| {
+            rest.split_once(OUTPUT_FLAG)
+                .and_then(|(_, path)| path.split_whitespace().next())
+                .unwrap_or(rest)
+                .trim_matches(QUOTE_CHARACTERS)
+        })
+        .collect();
+    outputs.len() as u64
+}
+
+struct Watch<'a> {
+    directory: &'a Path,
+    total: u64,
+}
+
+impl Watch<'_> {
+    fn run(&self, finished: &AtomicBool, out: &Output) {
+        let mut progress = out.progress(COMPILE_TASK);
+        while !finished.load(Ordering::Relaxed) {
+            let started = fs::read_dir(self.directory).map_or(0, |entries| entries.count()) as u64;
+            progress.update(started.min(self.total - FINAL_STEPS), Some(self.total));
+            thread::sleep(POLL_INTERVAL);
+        }
+    }
+}
+
+fn execute(
+    mut command: Command,
+    echo: Echo,
+    out: &Output,
+    watch: Option<Watch>,
+) -> Result<ExitStatus> {
     let program = command.get_program().to_string_lossy().into_owned();
     let spawn_error = || format!("could not run `{program}`");
     if echo == Echo::Suppress {
@@ -154,13 +217,19 @@ fn execute(mut command: Command, echo: Echo, out: &Output) -> Result<ExitStatus>
         .with_context(spawn_error)?;
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
+    let finished = AtomicBool::new(false);
     thread::scope(|scope| {
-        if let Some(stderr) = stderr {
-            scope.spawn(|| forward(stderr, STDERR, out));
+        if let Some(watch) = &watch {
+            scope.spawn(|| watch.run(&finished, out));
         }
+        let errors = stderr.map(|stderr| scope.spawn(|| forward(stderr, STDERR, out)));
         if let Some(stdout) = stdout {
             forward(stdout, STDOUT, out);
         }
+        if let Some(errors) = errors {
+            errors.join().ok();
+        }
+        finished.store(true, Ordering::Relaxed);
     });
     Ok(child.wait()?)
 }

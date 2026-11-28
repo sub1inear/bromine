@@ -239,6 +239,10 @@ impl Capture {
         Ok(())
     }
 
+    pub fn directory(&self) -> &Path {
+        self.scratch.path()
+    }
+
     pub fn compilations(&self) -> Result<Vec<Compilation>> {
         let mut paths: Vec<PathBuf> = fs::read_dir(self.scratch.path())?
             .map(|entry| entry.map(|entry| entry.path()))
