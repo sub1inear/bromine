@@ -309,33 +309,6 @@ body.page-settings {
     background: var(--vscode-sideBar-background);
 }
 
-.search,
-.input,
-.dropdown {
-    width: 100%;
-    min-height: 26px;
-    padding: 3px 6px;
-    border: 1px solid var(--vscode-input-border, transparent);
-    border-radius: 2px;
-    font-family: inherit;
-    font-size: inherit;
-    color: var(--vscode-input-foreground);
-    background: var(--vscode-input-background);
-}
-
-.dropdown {
-    color: var(--vscode-dropdown-foreground);
-    background: var(--vscode-dropdown-background);
-    border-color: var(--vscode-dropdown-border, transparent);
-}
-
-.search:focus,
-.input:focus,
-.dropdown:focus {
-    outline: 1px solid var(--vscode-focusBorder);
-    outline-offset: -1px;
-}
-
 .search {
     flex: 1;
 }

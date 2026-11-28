@@ -64,3 +64,106 @@ body {
     display: block;
     touch-action: none;
 }
+
+.app-split {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+.side-panel {
+    display: flex;
+    flex-direction: column;
+    width: 300px;
+    min-width: 200px;
+    border-left: 1px solid var(--vscode-panel-border);
+    background: var(--vscode-sideBar-background);
+    overflow-y: auto;
+}
+
+.panel-title {
+    padding: var(--gap);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.segment-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--row-height);
+    padding: 0 var(--gap);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.segment-row:hover {
+    background: var(--vscode-list-hoverBackground);
+}
+
+.segment-row.selected {
+    color: var(--vscode-list-activeSelectionForeground);
+    background: var(--vscode-list-activeSelectionBackground);
+}
+
+.segment-row.marker {
+    padding-left: 30px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: var(--vscode-editor-font-family);
+    cursor: default;
+}
+
+.segment-row.marker:hover {
+    background: transparent;
+}
+
+.segment-name {
+    font-family: var(--vscode-editor-font-family);
+}
+
+.segment-value {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+}
+
+.segment-row.selected .muted {
+    color: inherit;
+}
+
+.segment-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: auto;
+    padding: var(--gap);
+    border-top: 1px solid var(--vscode-panel-border);
+}
+
+.segment-detail:empty {
+    display: none;
+}
+
+.detail-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
+}
+
+.detail-field {
+    display: grid;
+    grid-template-columns: 60px 1fr 30px;
+    align-items: center;
+    gap: 6px;
+}
+
+.segment-settings {
+    margin: 0;
+    font-family: var(--vscode-editor-font-family);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
