@@ -16,5 +16,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["./", "../os/protocol.ts"]
+  "include": ["./", "../os/protocol.ts", "../../../ui/shared/dom.ts"]
 }

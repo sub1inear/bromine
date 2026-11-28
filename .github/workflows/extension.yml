@@ -18,10 +18,12 @@ on:
       - 'extension-v*'
     paths:
       - 'extension/**'
+      - 'ui/shared/**'
       - '.github/workflows/extension.yml'
   pull_request:
     paths:
       - 'extension/**'
+      - 'ui/shared/**'
       - '.github/workflows/extension.yml'
 
 permissions:
