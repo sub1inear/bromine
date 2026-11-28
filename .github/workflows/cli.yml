@@ -108,7 +108,7 @@ jobs:
       - name: Package
         run: |
           mkdir -p "dist/$PACKAGE"
-          cp ../LICENSE notices/THIRD_PARTY_NOTICES.txt "dist/$PACKAGE/"
+          cp LICENSE notices/THIRD_PARTY_NOTICES.txt "dist/$PACKAGE/"
           if [ "$RUNNER_OS" = Windows ]; then
             cp "target/$TARGET/release/bromine.exe" "dist/$PACKAGE/"
             (cd dist && 7z a -tzip "$PACKAGE.zip" "$PACKAGE")

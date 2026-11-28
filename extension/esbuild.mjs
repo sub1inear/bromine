@@ -28,6 +28,44 @@ const problemMatcher = {
   },
 };
 
+const BUNDLED_LICENSES = "dist/THIRD_PARTY_LICENSES.txt";
+const BUNDLED_HEADER = "Licenses of the npm packages bundled into dist/extension.js.";
+const SEPARATOR_WIDTH = 80;
+const SEPARATOR = "=".repeat(SEPARATOR_WIDTH);
+const PACKAGE_PATH = /node_modules\/((?:@[^/]+\/)?[^/]+)\//;
+const LICENSE_FILE = /^licen[cs]e/i;
+
+function packageLicense(name) {
+  const directory = `node_modules/${name}`;
+  const { version, license } = JSON.parse(fs.readFileSync(`${directory}/package.json`, "utf8"));
+  const file = fs.readdirSync(directory).find((entry) => LICENSE_FILE.test(entry));
+  if (!file) {
+    throw new Error(`${name} has no license file`);
+  }
+  const text = fs.readFileSync(`${directory}/${file}`, "utf8").trim();
+  return [SEPARATOR, `${name} ${version} (${license})`, "", text, ""].join("\n");
+}
+
+const bundledLicenses = {
+  name: "bundled-licenses",
+  setup(build) {
+    build.onEnd((result) => {
+      if (!result.metafile) {
+        return;
+      }
+      const packages = new Set();
+      for (const input of Object.keys(result.metafile.inputs)) {
+        const match = PACKAGE_PATH.exec(input);
+        if (match?.[1]) {
+          packages.add(match[1]);
+        }
+      }
+      const sections = [...packages].sort().map(packageLicense);
+      fs.writeFileSync(BUNDLED_LICENSES, [BUNDLED_HEADER, "", ...sections].join("\n"));
+    });
+  },
+};
+
 const CODICONS = "node_modules/@vscode/codicons";
 const CODICON_FILES = [
   ["dist/codicon.css", "codicon.css"],
@@ -55,8 +93,9 @@ const contexts = await Promise.all([
     target: "node18",
     outfile: "dist/extension.js",
     external: ["vscode"],
+    metafile: true,
     logLevel: "silent",
-    plugins: [problemMatcher],
+    plugins: [problemMatcher, bundledLicenses],
   }),
   esbuild.context({
     entryPoints: [
