@@ -116,12 +116,12 @@ function action(entry: CatalogEntry, state: CatalogState, open: boolean): HTMLEl
   }
   if (switching(entry)) {
     return button(
-      "Switch to Bromine",
+      "Switch to Bromine OS",
       undefined,
       () => {
         run("bromine.switchKernel");
       },
-      { class: "small", title: "Switch to Bromine Kernel" },
+      { class: "small", title: "Switch to Bromine OS Kernel" },
     );
   }
   const version = target(entry, open);

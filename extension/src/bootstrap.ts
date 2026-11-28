@@ -200,7 +200,7 @@ export class Bootstrap {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.log.error(`Setup failed: ${message}`);
-      void this.activity.fail(`Bromine setup failed: ${message}`, {
+      void this.activity.fail(`Bromine OS setup failed: ${message}`, {
         label: "Try Again",
         run: () => this.start(),
       });

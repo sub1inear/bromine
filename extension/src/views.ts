@@ -18,14 +18,14 @@ export function createViews(projects: Projects, devices: Devices): vscode.Dispos
     vscode.StatusBarAlignment.Left,
     STATUS_PRIORITY,
   );
-  project.name = "Bromine Project";
+  project.name = "Bromine OS Project";
   project.command = "bromine.selectProject";
   const device = vscode.window.createStatusBarItem(
     "bromine.device",
     vscode.StatusBarAlignment.Left,
     STATUS_PRIORITY - 1,
   );
-  device.name = "Bromine Brain";
+  device.name = "Bromine OS Brain";
   device.command = "bromine.device.focus";
   let watching: vscode.Disposable | undefined;
 

@@ -186,7 +186,7 @@ export class Commands implements vscode.Disposable {
       "bromine.selectProject": (node) =>
         typeof node === "string" ? this.projects.activate(node) : this.projects.select(),
       "bromine.switchKernel": () =>
-        this.withProject("Switch to Bromine kernel", (project) => this.switchKernel(project)),
+        this.withProject("Switch to Bromine OS kernel", (project) => this.switchKernel(project)),
       "bromine.addDepot": () => this.addDepot(),
       "bromine.openFolder": async () => vscode.commands.executeCommand("vscode.openFolder"),
     };
@@ -627,7 +627,7 @@ export class Commands implements vscode.Disposable {
         { label: LATEST, description: newest ?? "", version: newest ?? LATEST },
         ...versions.map((version) => ({ label: version, description: "", version })),
       ],
-      { title: "Bromine kernel version", placeHolder: LATEST, ignoreFocusOut: true },
+      { title: "Bromine OS kernel version", placeHolder: LATEST, ignoreFocusOut: true },
     );
     return picked?.version;
   }
@@ -711,16 +711,16 @@ export class Commands implements vscode.Disposable {
   private async switchKernel(project: Project): Promise<void> {
     const targets = project.templates.filter(switchable);
     if (!targets.some((template) => template.name === KERNEL)) {
-      this.activity.succeed(`${project.name} already uses the Bromine kernel`);
+      this.activity.succeed(`${project.name} already uses the Bromine OS kernel`);
       return;
     }
     const names = targets.map((template) => template.name).join(" and ");
     const confirm = "Switch";
     const choice = await vscode.window.showWarningMessage(
-      `Switch ${project.name} to the Bromine kernel?`,
+      `Switch ${project.name} to the Bromine OS kernel?`,
       {
         modal: true,
-        detail: `Bromine replaces the ${names} files in firmware/ and include/pros/. Your code in src/ does not change.`,
+        detail: `Bromine OS replaces the ${names} files in firmware/ and include/pros/. Your code in src/ does not change.`,
       },
       confirm,
     );
@@ -734,7 +734,7 @@ export class Commands implements vscode.Disposable {
     });
     if (!replacements.some((template) => template.name === KERNEL)) {
       void this.activity.fail(
-        "Couldn't find the Bromine kernel. Check your internet connection and refresh the Templates view.",
+        "Couldn't find the Bromine OS kernel. Check your internet connection and refresh the Templates view.",
       );
       return;
     }
@@ -757,6 +757,6 @@ export class Commands implements vscode.Disposable {
       }
     }
     await this.projects.refresh();
-    this.activity.succeed(`${project.name} now uses the Bromine kernel`);
+    this.activity.succeed(`${project.name} now uses the Bromine OS kernel`);
   }
 }

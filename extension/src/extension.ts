@@ -23,7 +23,7 @@ import { Catalog } from "./templates";
 import { BrainTerminal } from "./terminal";
 import { createViews } from "./views";
 
-const OUTPUT_NAME = "Bromine";
+const OUTPUT_NAME = "Bromine OS";
 const WALKTHROUGH = "sublinear.bromine#bromine.start";
 const DOCS_URL = "https://sub1inear.github.io/bromine-os/docs/";
 

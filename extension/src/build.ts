@@ -7,7 +7,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 
-const OUTPUT_NAME = "Bromine Build";
+const OUTPUT_NAME = "Bromine OS Build";
 const DIAGNOSTIC_SOURCE = "gcc";
 const ESCAPE = "\u001b";
 const ANSI_ESCAPE = new RegExp(`${ESCAPE}\\[[0-9;]*[A-Za-z]`, "g");

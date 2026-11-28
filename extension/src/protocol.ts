@@ -142,7 +142,7 @@ export type FromWebview =
 export function originLabel(origin: string): string {
   switch (origin) {
     case BROMINE_ORIGIN:
-      return "Bromine";
+      return "Bromine OS";
     case PROS_ORIGIN:
       return "PROS";
     default:

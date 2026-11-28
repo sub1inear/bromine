@@ -164,7 +164,7 @@ export class Projects implements vscode.Disposable {
         ...(project === active ? { detail: "Active" } : {}),
         project,
       })),
-      { title: "Select Project", placeHolder: "Bromine commands use this project" },
+      { title: "Select Project", placeHolder: "Bromine OS commands use this project" },
     );
     if (picked) {
       await this.activate(picked.project.root.fsPath);

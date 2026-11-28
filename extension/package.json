@@ -2,7 +2,7 @@
   "name": "bromine",
   "displayName": "Bromine OS",
   "description": "Build and upload PROS projects with a rewritten kernel and extension",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "publisher": "sublinear",
   "repository": {
     "type": "git",
@@ -43,7 +43,7 @@
   "main": "./dist/extension.js",
   "contributes": {
     "configuration": {
-      "title": "Bromine",
+      "title": "Bromine OS",
       "properties": {
         "bromine.cli.path": {
           "type": "string",
@@ -77,203 +77,203 @@
       {
         "command": "bromine.build",
         "title": "Build",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(tools)"
       },
       {
         "command": "bromine.upload",
         "title": "Upload",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(arrow-up)"
       },
       {
         "command": "bromine.buildUpload",
         "title": "Build & Upload",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(cloud-upload)"
       },
       {
         "command": "bromine.clean",
         "title": "Clean",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(clear-all)"
       },
       {
         "command": "bromine.run",
         "title": "Run",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(play)"
       },
       {
         "command": "bromine.stop",
         "title": "Stop",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(debug-stop)"
       },
       {
         "command": "bromine.terminal",
         "title": "Open Brain Terminal",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(terminal)"
       },
       {
         "command": "bromine.capture",
         "title": "Capture Brain Screen",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(device-camera)"
       },
       {
         "command": "bromine.setTeamNumber",
         "title": "Set Team Number",
-        "category": "Bromine"
+        "category": "Bromine OS"
       },
       {
         "command": "bromine.setRobotName",
         "title": "Set Robot Name",
-        "category": "Bromine"
+        "category": "Bromine OS"
       },
       {
         "command": "bromine.upgradeProject",
         "title": "Update All Templates",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(arrow-circle-up)"
       },
       {
         "command": "bromine.resetConductor",
         "title": "Reset Conductor",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(discard)"
       },
       {
         "command": "bromine.newProject",
         "title": "New Project",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(new-folder)"
       },
       {
         "command": "bromine.installTemplate",
         "title": "Install Template",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(add)"
       },
       {
         "command": "bromine.uninstallTemplate",
         "title": "Uninstall Template",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(trash)"
       },
       {
         "command": "bromine.refreshTemplates",
         "title": "Refresh Templates",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(refresh)"
       },
       {
         "command": "bromine.selectProject",
         "title": "Select Project",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(folder-opened)"
       },
       {
         "command": "bromine.showOutput",
         "title": "Show Output",
-        "category": "Bromine"
+        "category": "Bromine OS"
       },
       {
         "command": "bromine.setup",
         "title": "Install CLI and Toolchain",
-        "category": "Bromine"
+        "category": "Bromine OS"
       },
       {
         "command": "bromine.welcome",
         "title": "Get Started",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(rocket)"
       },
       {
         "command": "bromine.openDocs",
         "title": "Open Documentation",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(book)"
       },
       {
         "command": "bromine.removeProgram",
         "title": "Remove Program",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(trash)"
       },
       {
         "command": "bromine.refreshDevices",
         "title": "Refresh Devices",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(refresh)"
       },
       {
         "command": "bromine.symbolize",
         "title": "Go to Address",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(go-to-file)"
       },
       {
         "command": "bromine.doctor",
         "title": "Check Installation",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(checklist)"
       },
       {
         "command": "bromine.switchKernel",
-        "title": "Switch to Bromine Kernel",
-        "category": "Bromine",
+        "title": "Switch to Bromine OS Kernel",
+        "category": "Bromine OS",
         "icon": "$(arrow-swap)"
       },
       {
         "command": "bromine.projectSettings",
         "title": "Project Settings",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(settings-gear)"
       },
       {
         "command": "bromine.addDepot",
         "title": "Add Depot",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(add)"
       },
       {
         "command": "bromine.clearCrashes",
         "title": "Clear Crashes",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(clear-all)"
       },
       {
         "command": "bromine.revealAddress",
         "title": "Open Address",
-        "category": "Bromine"
+        "category": "Bromine OS"
       },
       {
         "command": "bromine.openFolder",
         "title": "Open Folder",
-        "category": "Bromine"
+        "category": "Bromine OS"
       },
       {
         "command": "bromine.cancel",
         "title": "Cancel",
-        "category": "Bromine",
+        "category": "Bromine OS",
         "icon": "$(close)"
       }
     ],
     "walkthroughs": [
       {
         "id": "bromine.start",
-        "title": "Get started with Bromine",
+        "title": "Get started with Bromine OS",
         "description": "Build and upload PROS projects with a rewritten kernel and extension.",
         "steps": [
           {
             "id": "newProject",
             "title": "Create a project",
-            "description": "Bromine is compatible with all PROS projects.\n[New Project](command:bromine.newProject)",
+            "description": "Bromine OS is compatible with all PROS projects.\n[New Project](command:bromine.newProject)",
             "media": {
               "image": "assets/icon.png",
-              "altText": "Bromine"
+              "altText": "Bromine OS"
             },
             "completionEvents": [
               "onCommand:bromine.newProject",
@@ -282,11 +282,11 @@
           },
           {
             "id": "switchKernel",
-            "title": "Move a PROS project to Bromine",
-            "description": "Bromine doesn't change PROS projects. To switch, click Switch to Bromine Kernel after opening the kernel in the Templates view.\n[Open Templates](command:bromine.templates.focus)",
+            "title": "Move a PROS project to Bromine OS",
+            "description": "Bromine OS doesn't change PROS projects. To switch, click Switch to Bromine OS Kernel after opening the kernel in the Templates view.\n[Open Templates](command:bromine.templates.focus)",
             "media": {
               "image": "assets/icon.png",
-              "altText": "Bromine"
+              "altText": "Bromine OS"
             },
             "completionEvents": [
               "onCommand:bromine.switchKernel"
@@ -298,7 +298,7 @@
             "description": "Connect a brain or controller and then click Build & Upload.\n[Build & Upload](command:bromine.buildUpload)",
             "media": {
               "image": "assets/icon.png",
-              "altText": "Bromine"
+              "altText": "Bromine OS"
             },
             "completionEvents": [
               "onCommand:bromine.buildUpload",
@@ -311,7 +311,7 @@
             "description": "Communicate with your program.\n[Open Brain Terminal](command:bromine.terminal)",
             "media": {
               "image": "assets/icon.png",
-              "altText": "Bromine"
+              "altText": "Bromine OS"
             },
             "completionEvents": [
               "onCommand:bromine.terminal"
@@ -323,7 +323,7 @@
             "description": "The Brain view lists programs; from here, you can run, remove, or screenshot them.\n[Open the Brain View](command:bromine.device.focus)",
             "media": {
               "image": "assets/icon.png",
-              "altText": "Bromine"
+              "altText": "Bromine OS"
             },
             "completionEvents": [
               "onView:bromine.device"
@@ -335,7 +335,7 @@
             "description": "Click the addresses that a crashed program prints to jump to it in the code.\n[Go to Address](command:bromine.symbolize)",
             "media": {
               "image": "assets/icon.png",
-              "altText": "Bromine"
+              "altText": "Bromine OS"
             },
             "completionEvents": [
               "onCommand:bromine.symbolize",
@@ -348,7 +348,7 @@
             "description": "Search the Templates view and click Install to add new templates.\n[Browse Templates](command:bromine.templates.focus)",
             "media": {
               "image": "assets/icon.png",
-              "altText": "Bromine"
+              "altText": "Bromine OS"
             },
             "completionEvents": [
               "onView:bromine.templates"
@@ -361,7 +361,7 @@
       "activitybar": [
         {
           "id": "bromine",
-          "title": "Bromine",
+          "title": "Bromine OS",
           "icon": "assets/activitybar.svg"
         }
       ]
@@ -372,26 +372,26 @@
           "type": "webview",
           "id": "bromine.project",
           "name": "Project",
-          "contextualTitle": "Bromine"
+          "contextualTitle": "Bromine OS"
         },
         {
           "type": "webview",
           "id": "bromine.device",
           "name": "Brain",
-          "contextualTitle": "Bromine"
+          "contextualTitle": "Bromine OS"
         },
         {
           "type": "webview",
           "id": "bromine.crashes",
           "name": "Crashes",
-          "contextualTitle": "Bromine",
+          "contextualTitle": "Bromine OS",
           "when": "bromine.hasCrashes"
         },
         {
           "type": "webview",
           "id": "bromine.templates",
           "name": "Templates",
-          "contextualTitle": "Bromine"
+          "contextualTitle": "Bromine OS"
         }
       ]
     },
@@ -621,7 +621,7 @@
     "customEditors": [
       {
         "viewType": "bromine.projectEditor",
-        "displayName": "Bromine Project Settings",
+        "displayName": "Bromine OS Project Settings",
         "selector": [
           {
             "filenamePattern": "project.pros"
