@@ -65,6 +65,34 @@ body {
     touch-action: none;
 }
 
+.path-toolbars {
+    border-bottom: 1px solid var(--vscode-panel-border);
+    background: var(--vscode-sideBar-background);
+}
+
+.path-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px var(--gap);
+}
+
+.path-toolbar .input,
+.path-toolbar .dropdown {
+    width: auto;
+    min-width: 0;
+}
+
+.path-toolbar .input {
+    flex: 1;
+    max-width: 240px;
+}
+
+.route-select {
+    max-width: 320px;
+    font-family: var(--vscode-editor-font-family);
+}
+
 .app-split {
     display: flex;
     flex: 1;

@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import type { Edit, FromPath, Route, TextEdit, ToPath } from "../../../ui/path/protocol";
 import { UiPanel } from "../shared/uiPanel";
+import type { RouteIndex } from "./index";
 import type { PathServer } from "./server";
 
 const SYNC_DELAY_MS = 150;
@@ -10,8 +11,15 @@ interface Target {
   readonly name: string;
 }
 
+const FROM_PATH_TYPES = new Set<unknown>(["edit", "open", "create"]);
+
 function isFromPath(value: unknown): value is FromPath {
-  return typeof value === "object" && value !== null && "type" in value && value.type === "edit";
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    FROM_PATH_TYPES.has(value.type)
+  );
 }
 
 function message(error: unknown): string {
@@ -34,12 +42,16 @@ export class PathEditor implements vscode.Disposable {
   constructor(
     private readonly extension: vscode.Uri,
     private readonly server: PathServer,
+    private readonly index: RouteIndex,
   ) {
     this.subscriptions.push(
       vscode.workspace.onDidChangeTextDocument((event) => {
         if (this.isTarget(event.document.uri) && event.contentChanges.length > 0) {
           this.scheduleSync();
         }
+      }),
+      index.onDidChange((list) => {
+        this.post({ type: "routes", routes: list.routes, files: list.files });
       }),
     );
   }
@@ -70,7 +82,7 @@ export class PathEditor implements vscode.Disposable {
     this.panel = panel;
     const received = panel.onMessage((value) => {
       if (isFromPath(value)) {
-        this.enqueue(value.edit);
+        this.receive(value);
       }
     });
     panel.onDidDispose(() => {
@@ -79,8 +91,26 @@ export class PathEditor implements vscode.Disposable {
         this.panel = undefined;
         this.target = undefined;
         clearTimeout(this.timer);
+        this.index.stop();
       }
     });
+    const list = this.index.list;
+    this.post({ type: "routes", routes: list.routes, files: list.files });
+    this.index.start();
+  }
+
+  private receive(message: FromPath): void {
+    switch (message.type) {
+      case "edit":
+        this.enqueue(() => this.apply(message.edit));
+        break;
+      case "open":
+        this.open(vscode.Uri.file(message.file), message.name);
+        break;
+      case "create":
+        this.enqueue(() => this.create(vscode.Uri.file(message.file), message.name));
+        break;
+    }
   }
 
   private isTarget(uri: vscode.Uri): boolean {
@@ -118,8 +148,44 @@ export class PathEditor implements vscode.Disposable {
     this.post({ type: "route", file: target.uri.fsPath, name: target.name, route, error });
   }
 
-  private enqueue(edit: Edit): void {
-    this.queue = this.queue.then(() => this.apply(edit));
+  private enqueue(task: () => Promise<void>): void {
+    this.queue = this.queue.then(task);
+  }
+
+  private async create(uri: vscode.Uri, name: string): Promise<void> {
+    try {
+      const document = await vscode.workspace.openTextDocument(uri);
+      const version = document.version;
+      const result = await this.server.create(uri.fsPath, document.getText(), name);
+      await this.applyEdits(document, version, result.edits);
+    } catch (caught) {
+      const error = message(caught);
+      if (this.target) {
+        await this.sync(error);
+      } else {
+        void vscode.window.showErrorMessage(`Bromine Path: ${error}`);
+      }
+      return;
+    }
+    this.open(uri, name);
+    await this.index.refresh(false);
+  }
+
+  private async applyEdits(
+    document: vscode.TextDocument,
+    version: number,
+    edits: readonly TextEdit[],
+  ): Promise<void> {
+    if (document.version !== version) {
+      throw new Error("the file changed while the edit was being made");
+    }
+    const workspaceEdit = new vscode.WorkspaceEdit();
+    for (const textEdit of edits) {
+      workspaceEdit.replace(document.uri, toRange(textEdit), textEdit.newText);
+    }
+    if (!(await vscode.workspace.applyEdit(workspaceEdit))) {
+      throw new Error("the edit could not be applied");
+    }
   }
 
   private async apply(edit: Edit): Promise<void> {
@@ -137,16 +203,7 @@ export class PathEditor implements vscode.Disposable {
         target.name,
         edit,
       );
-      if (document.version !== version) {
-        throw new Error("the file changed while the edit was being made");
-      }
-      const workspaceEdit = new vscode.WorkspaceEdit();
-      for (const textEdit of result.edits) {
-        workspaceEdit.replace(target.uri, toRange(textEdit), textEdit.newText);
-      }
-      if (!(await vscode.workspace.applyEdit(workspaceEdit))) {
-        throw new Error("the edit could not be applied");
-      }
+      await this.applyEdits(document, version, result.edits);
     } catch (caught) {
       error = message(caught);
     }

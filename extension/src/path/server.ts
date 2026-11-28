@@ -51,6 +51,10 @@ export class PathServer implements vscode.Disposable {
     return this.request("edit", { file, text, name, edit }) as Promise<EditResult>;
   }
 
+  create(file: string, text: string, name: string): Promise<EditResult> {
+    return this.request("create", { file, text, name }) as Promise<EditResult>;
+  }
+
   dispose(): void {
     this.session?.close();
     this.session = undefined;

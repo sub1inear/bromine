@@ -5,10 +5,11 @@ import { FieldView } from "../shared/field/view";
 import { DEFAULT_UNITS, formatLength } from "../shared/units";
 import { RouteCanvas } from "./canvas";
 import { SegmentList } from "./list";
+import { RoutePicker } from "./picker";
 import type { Edit, FromPath, Route, ToPath } from "./protocol";
 import { segmentsOf } from "./route";
 
-const EMPTY_TEXT = "Open a route from a C++ file to show it here";
+const EMPTY_TEXT = "Pick a route or create one";
 const DELETE_KEYS = new Set(["Delete", "Backspace"]);
 const ESCAPE_KEY = "Escape";
 const EDITABLE_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
@@ -23,8 +24,7 @@ let route: Route | null = null;
 let selected: number | null = null;
 
 function send(edit: Edit): void {
-  const message: FromPath = { type: "edit", edit };
-  host.send(message);
+  post({ type: "edit", edit });
 }
 
 function select(segment: number | null): void {
@@ -33,17 +33,35 @@ function select(segment: number | null): void {
   list.setSelected(segment);
 }
 
+function post(message: FromPath): void {
+  host.send(message);
+}
+
 const events = { select, edit: send };
 const canvas = new RouteCanvas(field, DEFAULT_FIELD, events);
 const list = new SegmentList(events);
+const picker = new RoutePicker({
+  open: (file, name) => {
+    post({ type: "open", file, name });
+  },
+  create: (file, name) => {
+    post({ type: "create", file, name });
+  },
+});
 
 body.append(
+  picker.element,
   h("div", { class: "app-split" }, field.element, list.element),
   h("div", { class: "app-status" }, title, problem, position),
 );
 
 function receive(message: ToPath): void {
-  if (message.route || message.name !== route?.name) {
+  if (message.type === "routes") {
+    picker.setRoutes(message.routes, message.files);
+    return;
+  }
+  picker.setCurrent(message.file, message.name);
+  if (message.route || message.name !== route?.name || message.file !== route.file) {
     route = message.route;
     const count = route ? segmentsOf(route).length : 0;
     if (selected !== null && selected >= count) {

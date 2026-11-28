@@ -5,7 +5,7 @@
  */
 
 use std::io::{self, BufRead, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
 use bromine_path::model::Target;
@@ -26,6 +26,12 @@ struct RouteSummary {
     line: usize,
     segments: usize,
     read_only: usize,
+}
+
+#[derive(Serialize)]
+struct RouteListing<'a> {
+    routes: &'a [RouteSummary],
+    files: Vec<PathBuf>,
 }
 
 pub fn run(command: PathCommand, out: &Output) -> Result<()> {
@@ -126,7 +132,20 @@ fn list(args: PathListArgs, out: &Output) -> Result<()> {
             read_only: route.segments().filter(|segment| !segment.editable).count(),
         })
         .collect();
-    out.result(LIST_KIND, &summaries, || {
+    let files = discover::sources(&project)?
+        .into_iter()
+        .filter(|file| discover::is_implementation(file))
+        .map(|file| {
+            file.strip_prefix(&project)
+                .map(Path::to_path_buf)
+                .unwrap_or(file)
+        })
+        .collect();
+    let listing = RouteListing {
+        routes: &summaries,
+        files,
+    };
+    out.result(LIST_KIND, &listing, || {
         if summaries.is_empty() {
             return "No routes found".to_owned();
         }

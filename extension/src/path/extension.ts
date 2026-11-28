@@ -1,12 +1,14 @@
 import * as vscode from "vscode";
 import type { Route } from "../../../ui/path/protocol";
+import type { Projects } from "../os/project";
 import type { Cli } from "../shared/cli";
 import { PathEditor } from "./editor";
+import { RouteIndex, SOURCE_LANGUAGES } from "./index";
 import { PathServer } from "./server";
 
 const OPEN_COMMAND = "bromine.path.open";
 const LENS_TITLE = "Open in Bromine Path";
-const SOURCE_LANGUAGES = ["c", "cpp"];
+
 const SOURCE_SELECTOR: vscode.DocumentSelector = SOURCE_LANGUAGES.map((language) => ({
   language,
   scheme: "file",
@@ -16,6 +18,7 @@ export interface PathServices {
   readonly cli: Cli;
   readonly cliReady: () => Promise<void>;
   readonly log: vscode.LogOutputChannel;
+  readonly projects: Projects;
 }
 
 function byteOffset(document: vscode.TextDocument, position: vscode.Position): number {
@@ -82,9 +85,17 @@ async function pickRoute(
 
 export function activate(context: vscode.ExtensionContext, services: PathServices): void {
   const server = new PathServer(services.cli, services.cliReady, services.log);
-  const editor = new PathEditor(context.extensionUri, server);
+  const index = new RouteIndex(
+    services.cli,
+    services.cliReady,
+    services.projects,
+    server,
+    services.log,
+  );
+  const editor = new PathEditor(context.extensionUri, server, index);
   context.subscriptions.push(
     server,
+    index,
     editor,
     vscode.languages.registerCodeLensProvider(
       SOURCE_SELECTOR,

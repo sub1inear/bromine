@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::dialect::{Argument, Dialect};
 use crate::model::{DriveSide, MotionKind, Route, Segment, Target, TextRange};
+use crate::parse;
 use crate::units::{self, DEFAULT_ANGLE_UNIT, DEFAULT_LENGTH_UNIT};
 
 const NEWLINE: char = '\n';
@@ -76,7 +77,11 @@ fn position(source: &str, offset: usize) -> Position {
     }
 }
 
-fn text_edit(source: &str, start: usize, end: usize, new_text: String) -> TextEdit {
+pub(crate) fn line_break(source: &str) -> &'static str {
+    if source.contains(CRLF) { CRLF } else { LF }
+}
+
+pub(crate) fn text_edit(source: &str, start: usize, end: usize, new_text: String) -> TextEdit {
     TextEdit {
         start,
         end,
@@ -135,36 +140,61 @@ pub fn edit(source: &str, dialect: &Dialect, route: &Route, edit: &Edit) -> Resu
             side,
         } => {
             let anchor = segment(route, *after)?;
-            let call = dialect
-                .function(*kind, *asynchronous)
-                .with_context(|| format!("the {} dialect has no such motion", dialect.name))?;
-            let mut arguments = Vec::new();
-            for role in call.arguments {
-                let argument = match role {
-                    Argument::Point => point(*x, *y)?,
-                    Argument::Pose => pose(*x, *y, *heading)?,
-                    Argument::PointOrPose if *kind == MotionKind::MoveToPose => {
-                        pose(*x, *y, *heading)?
-                    }
-                    Argument::PointOrPose => point(*x, *y)?,
-                    Argument::Angle => angle(*heading)?,
-                    Argument::Side => side_argument(*side),
-                    Argument::Settings => break,
-                };
-                arguments.push(argument);
-            }
-            let indent = indentation(source, anchor.statement.start);
-            let line_break = if source.contains(CRLF) { CRLF } else { LF };
+            let motion = NewMotion {
+                kind: *kind,
+                asynchronous: *asynchronous,
+                x: *x,
+                y: *y,
+                heading: *heading,
+                side: *side,
+            };
+            let indent = parse::line_indent(source, anchor.statement.start);
             let text = format!(
-                "{line_break}{indent}{}{}{}({});",
-                anchor.receiver,
-                anchor.access,
-                call.function,
-                arguments.join(", ")
+                "{}{indent}{};",
+                line_break(source),
+                motion.call(dialect, &anchor.receiver, &anchor.access)?
             );
             let end = anchor.statement.end;
             Ok(vec![text_edit(source, end, end, text)])
         }
+    }
+}
+
+pub(crate) struct NewMotion {
+    pub kind: MotionKind,
+    pub asynchronous: bool,
+    pub x: Option<f64>,
+    pub y: Option<f64>,
+    pub heading: Option<f64>,
+    pub side: Option<DriveSide>,
+}
+
+impl NewMotion {
+    pub fn call(&self, dialect: &Dialect, receiver: &str, access: &str) -> Result<String> {
+        let call = dialect
+            .function(self.kind, self.asynchronous)
+            .with_context(|| format!("the {} dialect has no such motion", dialect.name))?;
+        let (x, y, heading) = (self.x, self.y, self.heading);
+        let mut arguments = Vec::new();
+        for role in call.arguments {
+            let argument = match role {
+                Argument::Point => point(x, y)?,
+                Argument::Pose => pose(x, y, heading)?,
+                Argument::PointOrPose if self.kind == MotionKind::MoveToPose => {
+                    pose(x, y, heading)?
+                }
+                Argument::PointOrPose => point(x, y)?,
+                Argument::Angle => angle(heading)?,
+                Argument::Side => side_argument(self.side),
+                Argument::Settings => break,
+            };
+            arguments.push(argument);
+        }
+        Ok(format!(
+            "{receiver}{access}{}({})",
+            call.function,
+            arguments.join(", ")
+        ))
     }
 }
 
@@ -202,13 +232,6 @@ fn side_argument(side: Option<DriveSide>) -> String {
         DriveSide::Right => RIGHT,
     };
     format!("{SIDE_SCOPE}{name}")
-}
-
-fn indentation(source: &str, offset: usize) -> &str {
-    let line_start = source[..offset].rfind(NEWLINE).map_or(0, |index| index + 1);
-    let line = &source[line_start..offset];
-    let indent_length = line.len() - line.trim_start().len();
-    &line[..indent_length]
 }
 
 fn move_waypoint(

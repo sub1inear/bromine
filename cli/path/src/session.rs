@@ -10,6 +10,7 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::create::{self, NewRoute};
 use crate::dialect::Dialect;
 use crate::edit::{self, Edit, TextEdit};
 use crate::model::Route;
@@ -34,6 +35,12 @@ enum Request {
         text: String,
         name: String,
         edit: Edit,
+    },
+    Create {
+        file: PathBuf,
+        text: String,
+        #[serde(flatten)]
+        route: NewRoute,
     },
 }
 
@@ -68,6 +75,12 @@ fn handle(request: Request, dialect: &Dialect) -> Result<Value> {
             let edits = edit::edit(&text, dialect, &route, &edit)?;
             let updated = edit::apply_edits(&text, &edits);
             let route = find_route(&updated, &file, &name, dialect).ok();
+            Ok(serde_json::to_value(EditResult { edits, route })?)
+        }
+        Request::Create { file, text, route } => {
+            let edits = create::create(&text, &file, dialect, &route)?;
+            let updated = edit::apply_edits(&text, &edits);
+            let route = find_route(&updated, &file, route.name.trim(), dialect).ok();
             Ok(serde_json::to_value(EditResult { edits, route })?)
         }
     }

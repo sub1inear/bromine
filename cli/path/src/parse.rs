@@ -38,6 +38,7 @@ const POSE_TYPE: &str = "Pose";
 const LEFT: &str = "Left";
 const RIGHT: &str = "Right";
 const DIGIT_SEPARATOR: char = '\'';
+const NEWLINE: char = '\n';
 
 pub fn parse(source: &str) -> Result<Tree> {
     let mut parser = Parser::new();
@@ -52,9 +53,72 @@ pub fn parse(source: &str) -> Result<Tree> {
 pub fn routes(source: &str, file: &Path, dialect: &Dialect) -> Result<Vec<Route>> {
     let tree = parse(source)?;
     let reader = Reader { source, dialect };
-    let mut routes = Vec::new();
-    reader.collect_routes(tree.root_node(), file, &mut routes);
-    Ok(routes)
+    let mut definitions = Vec::new();
+    collect_definitions(tree.root_node(), &mut definitions);
+    Ok(definitions
+        .into_iter()
+        .filter_map(|definition| reader.route(definition, file))
+        .collect())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Function {
+    pub name: String,
+    pub brace_on_own_line: bool,
+    pub indent: Option<String>,
+}
+
+pub fn functions(source: &str) -> Result<Vec<Function>> {
+    let tree = parse(source)?;
+    let mut definitions = Vec::new();
+    collect_definitions(tree.root_node(), &mut definitions);
+    Ok(definitions
+        .into_iter()
+        .filter_map(|definition| function(source, definition))
+        .collect())
+}
+
+fn collect_definitions<'tree>(node: Node<'tree>, definitions: &mut Vec<Node<'tree>>) {
+    if node.kind() == FUNCTION_DEFINITION {
+        definitions.push(node);
+        return;
+    }
+    let mut cursor = node.walk();
+    for child in node.named_children(&mut cursor) {
+        collect_definitions(child, definitions);
+    }
+}
+
+pub(crate) fn line_indent(source: &str, offset: usize) -> &str {
+    let line_start = source[..offset].rfind(NEWLINE).map_or(0, |index| index + 1);
+    let line = &source[line_start..offset];
+    &line[..line.len() - line.trim_start().len()]
+}
+
+fn function_name(source: &str, definition: Node) -> Option<String> {
+    let mut declarator = definition.child_by_field_name("declarator")?;
+    while declarator.kind() != FUNCTION_DECLARATOR {
+        declarator = declarator.child_by_field_name("declarator")?;
+    }
+    let name = declarator.child_by_field_name("declarator")?;
+    Some(source[name.byte_range()].to_owned())
+}
+
+fn function(source: &str, definition: Node) -> Option<Function> {
+    let name = function_name(source, definition)?;
+    let body = definition.child_by_field_name("body")?;
+    let declarator = definition.child_by_field_name("declarator")?;
+    let brace_on_own_line = body.start_position().row > declarator.end_position().row;
+    let indent = named_children(body)
+        .into_iter()
+        .find(|statement| statement.start_position().row > body.start_position().row)
+        .map(|statement| line_indent(source, statement.start_byte()).to_owned())
+        .filter(|indent| !indent.is_empty());
+    Some(Function {
+        name,
+        brace_on_own_line,
+        indent,
+    })
 }
 
 struct Reader<'a> {
@@ -94,22 +158,9 @@ impl Reader<'_> {
         &self.source[node.byte_range()]
     }
 
-    fn collect_routes(&self, node: Node, file: &Path, routes: &mut Vec<Route>) {
-        if node.kind() == FUNCTION_DEFINITION {
-            if let Some(route) = self.route(node, file) {
-                routes.push(route);
-            }
-            return;
-        }
-        let mut cursor = node.walk();
-        for child in node.named_children(&mut cursor) {
-            self.collect_routes(child, file, routes);
-        }
-    }
-
     fn route(&self, function: Node, file: &Path) -> Option<Route> {
         let body = function.child_by_field_name("body")?;
-        let name = self.function_name(function)?;
+        let name = function_name(self.source, function)?;
         let mut items = Vec::new();
         for statement in named_children(body) {
             let mut calls = Vec::new();
@@ -139,15 +190,6 @@ impl Reader<'_> {
                 range: range(function),
                 items,
             })
-    }
-
-    fn function_name(&self, function: Node) -> Option<String> {
-        let mut declarator = function.child_by_field_name("declarator")?;
-        while declarator.kind() != FUNCTION_DECLARATOR {
-            declarator = declarator.child_by_field_name("declarator")?;
-        }
-        let name = declarator.child_by_field_name("declarator")?;
-        Some(self.text(name).to_owned())
     }
 
     fn motion_calls<'tree>(&self, node: Node<'tree>, calls: &mut Vec<(Node<'tree>, Call)>) {

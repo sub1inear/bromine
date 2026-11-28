@@ -102,12 +102,33 @@ export interface EditResult {
   readonly route: Route | null;
 }
 
-export interface ToPath {
-  readonly type: "route";
-  readonly file: string;
+export interface RouteEntry {
   readonly name: string;
-  readonly route: Route | null;
-  readonly error: string | null;
+  readonly file: string;
+  readonly label: string;
+  readonly line: number;
 }
 
-export type FromPath = { readonly type: "edit"; readonly edit: Edit };
+export interface SourceFile {
+  readonly file: string;
+  readonly label: string;
+}
+
+export type ToPath =
+  | {
+      readonly type: "route";
+      readonly file: string;
+      readonly name: string;
+      readonly route: Route | null;
+      readonly error: string | null;
+    }
+  | {
+      readonly type: "routes";
+      readonly routes: readonly RouteEntry[];
+      readonly files: readonly SourceFile[];
+    };
+
+export type FromPath =
+  | { readonly type: "edit"; readonly edit: Edit }
+  | { readonly type: "open"; readonly file: string; readonly name: string }
+  | { readonly type: "create"; readonly file: string; readonly name: string };

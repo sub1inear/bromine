@@ -14,17 +14,26 @@ use crate::model::Route;
 use crate::parse;
 
 const SOURCE_EXTENSIONS: &[&str] = &["cpp", "cc", "cxx", "hpp", "hh", "hxx", "h"];
+const IMPLEMENTATION_EXTENSIONS: &[&str] = &["cpp", "cc", "cxx"];
 const SKIPPED_DIRECTORIES: &[&str] = &["bin", "firmware", "build", "node_modules", "target"];
 const HIDDEN_PREFIX: char = '.';
 
-fn is_source(path: &Path) -> bool {
+fn has_extension(path: &Path, extensions: &[&str]) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| {
-            SOURCE_EXTENSIONS
+            extensions
                 .iter()
                 .any(|known| known.eq_ignore_ascii_case(extension))
         })
+}
+
+fn is_source(path: &Path) -> bool {
+    has_extension(path, SOURCE_EXTENSIONS)
+}
+
+pub fn is_implementation(path: &Path) -> bool {
+    has_extension(path, IMPLEMENTATION_EXTENSIONS)
 }
 
 fn is_skipped(name: &str) -> bool {
@@ -49,12 +58,16 @@ fn source_files(directory: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
     Ok(())
 }
 
-pub fn routes(project: &Path, dialect: &Dialect) -> Result<Vec<Route>> {
+pub fn sources(project: &Path) -> Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     source_files(project, &mut files)?;
     files.sort();
+    Ok(files)
+}
+
+pub fn routes(project: &Path, dialect: &Dialect) -> Result<Vec<Route>> {
     let mut routes = Vec::new();
-    for file in files {
+    for file in sources(project)? {
         let source =
             fs::read_to_string(&file).with_context(|| format!("reading {}", file.display()))?;
         let relative = file.strip_prefix(project).unwrap_or(&file);
