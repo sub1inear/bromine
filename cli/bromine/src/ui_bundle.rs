@@ -14,7 +14,7 @@ use crate::locations::Locations;
 use crate::output::Output;
 
 const UI_VERSION: &str = "0.1.0";
-const UI_SHA256: &str = "";
+const UI_SHA256: &str = "0acc0e551602d7bd3ee3d632e1c7ec433919110cf53c7b22f1dbd65ca4a6386e";
 const RELEASES: &str = "https://github.com/sub1inear/bromine/releases/download";
 const ENTRY: &str = "path/index.html";
 
