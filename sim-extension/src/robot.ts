@@ -7,6 +7,9 @@ const defaultRobot = {
 	width: 18.0,
 	height: 18.0,
 	mass: 18.0,
+	x: -61.0,
+	y: 0.0,
+	angle: 90.0,
 	devices: [],
 };
 
