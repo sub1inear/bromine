@@ -42,6 +42,7 @@ export interface RunOutcome {
 
 export interface Session {
   readonly onRecord: vscode.Event<CliRecord>;
+  readonly onLine: vscode.Event<string>;
   readonly exited: Promise<number | null>;
   write(text: string): void;
   close(): void;
@@ -153,9 +154,19 @@ export class Cli {
 
   session(args: readonly string[], cwd?: string): Session {
     const records = new vscode.EventEmitter<CliRecord>();
-    const { child, exited } = this.launch(args, cwd, true, false, (record) => {
-      records.fire(record);
-    });
+    const lines = new vscode.EventEmitter<string>();
+    const { child, exited } = this.launch(
+      args,
+      cwd,
+      true,
+      false,
+      (record) => {
+        records.fire(record);
+      },
+      (line) => {
+        lines.fire(line);
+      },
+    );
     const input = child.stdin;
     input?.on("error", (error) => {
       this.log.warn(`${this.executable()} stdin: ${String(error)}`);
@@ -164,9 +175,11 @@ export class Cli {
       .catch(() => undefined)
       .finally(() => {
         records.dispose();
+        lines.dispose();
       });
     return {
       onRecord: records.event,
+      onLine: lines.event,
       exited,
       write: (text) => {
         if (input?.writable) {
@@ -188,6 +201,7 @@ export class Cli {
     input: boolean,
     quiet: boolean | undefined,
     onRecord: (record: CliRecord) => void,
+    onLine?: (line: string) => void,
   ): { child: ChildProcess; exited: Promise<number | null> } {
     const executable = this.executable();
     const argv = [JSON_FLAG, ...args];
@@ -204,7 +218,9 @@ export class Cli {
     const stdout = new LineSplitter((line) => {
       const record = parseRecord(line);
       if (!record) {
-        if (line.trim()) {
+        if (onLine) {
+          onLine(line);
+        } else if (line.trim()) {
           this.log.info(line);
         }
         return;

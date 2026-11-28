@@ -27,7 +27,14 @@ const OUTPUT_NAME = "Bromine OS";
 const WALKTHROUGH = "sublinear.bromine#bromine.start";
 const DOCS_URL = "https://sub1inear.github.io/bromine-os/docs/";
 
-export async function activate(context: vscode.ExtensionContext): Promise<void> {
+export interface OsServices {
+  readonly cli: Cli;
+  readonly cliReady: () => Promise<void>;
+  readonly log: vscode.LogOutputChannel;
+  readonly started: Promise<void>;
+}
+
+export function activate(context: vscode.ExtensionContext): OsServices {
   const log = vscode.window.createOutputChannel(OUTPUT_NAME, { log: true });
   const cli = new Cli(log);
   const activity = new Activity();
@@ -99,6 +106,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.workspace.onDidChangeWorkspaceFolders(refresh),
   );
 
-  await refresh();
-  intelliSense.start();
+  const started = refresh().then(() => {
+    intelliSense.start();
+  });
+  return { cli, cliReady: () => bootstrap.cliReady(), log, started };
 }

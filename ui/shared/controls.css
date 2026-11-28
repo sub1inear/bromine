@@ -41,6 +41,10 @@ a:hover,
     color: var(--vscode-descriptionForeground);
 }
 
+.error {
+    color: var(--vscode-errorForeground);
+}
+
 .hidden {
     display: none !important;
 }

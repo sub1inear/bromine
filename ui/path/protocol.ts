@@ -1,0 +1,113 @@
+export interface TextRange {
+  readonly start: number;
+  readonly end: number;
+  readonly line: number;
+  readonly column: number;
+}
+
+export interface Length {
+  readonly inches: number;
+  readonly range: TextRange;
+  readonly unit: string;
+}
+
+export interface Angle {
+  readonly degrees: number;
+  readonly range: TextRange;
+  readonly unit: string;
+}
+
+export type MotionKind =
+  | "setPose"
+  | "moveToPoint"
+  | "moveToPose"
+  | "turnToAngle"
+  | "turnToPoint"
+  | "turnBy"
+  | "swingToAngle"
+  | "swingToPoint"
+  | "swingBy";
+
+export type DriveSide = "left" | "right";
+
+export type Target =
+  | { readonly type: "point"; readonly x: Length; readonly y: Length }
+  | { readonly type: "pose"; readonly x: Length; readonly y: Length; readonly heading: Angle }
+  | { readonly type: "angle"; readonly angle: Angle };
+
+export interface Segment {
+  readonly type: "segment";
+  readonly kind: MotionKind;
+  readonly function: string;
+  readonly receiver: string;
+  readonly access: string;
+  readonly asynchronous: boolean;
+  readonly editable: boolean;
+  readonly target: Target | null;
+  readonly side: DriveSide | null;
+  readonly settings: string | null;
+  readonly statement: TextRange;
+  readonly range: TextRange;
+}
+
+export interface Marker {
+  readonly type: "marker";
+  readonly text: string;
+  readonly range: TextRange;
+}
+
+export type Item = Segment | Marker;
+
+export interface Route {
+  readonly name: string;
+  readonly file: string;
+  readonly range: TextRange;
+  readonly items: readonly Item[];
+}
+
+export type Edit =
+  | {
+      readonly type: "moveWaypoint";
+      readonly segment: number;
+      readonly x: number;
+      readonly y: number;
+    }
+  | { readonly type: "setHeading"; readonly segment: number; readonly heading: number }
+  | {
+      readonly type: "insert";
+      readonly after: number;
+      readonly kind: MotionKind;
+      readonly asynchronous: boolean;
+      readonly x?: number;
+      readonly y?: number;
+      readonly heading?: number;
+      readonly side?: DriveSide;
+    }
+  | { readonly type: "delete"; readonly segment: number };
+
+export interface Position {
+  readonly line: number;
+  readonly character: number;
+}
+
+export interface TextEdit {
+  readonly start: number;
+  readonly end: number;
+  readonly range: { readonly start: Position; readonly end: Position };
+  readonly newText: string;
+}
+
+export interface EditResult {
+  readonly edits: readonly TextEdit[];
+  readonly route: Route | null;
+}
+
+export interface ToPath {
+  readonly type: "route";
+  readonly file: string;
+  readonly name: string;
+  readonly route: Route | null;
+  readonly error: string | null;
+}
+
+export type FromPath = { readonly type: "edit"; readonly edit: Edit };

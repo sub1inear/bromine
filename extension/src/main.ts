@@ -6,9 +6,10 @@ import { activate as activateSim } from "./sim/extension";
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   activateSim(context);
-  activatePath(context);
+  const os = activateOs(context);
+  activatePath(context, os);
   activateScope(context);
-  await activateOs(context);
+  await os.started;
 }
 
 export function deactivate(): void {}

@@ -240,7 +240,6 @@ body.page-settings {
 
 .error {
     margin: 6px 0;
-    color: var(--vscode-errorForeground);
     line-height: 1.4;
     overflow-wrap: anywhere;
 }
