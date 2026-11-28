@@ -1,6 +1,6 @@
 {
   "name": "bromine",
-  "displayName": "Bromine",
+  "displayName": "Bromine OS",
   "description": "Build and upload PROS projects with a rewritten kernel and extension",
   "version": "0.0.2",
   "publisher": "sublinear",
