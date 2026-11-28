@@ -119,10 +119,11 @@ async function extractArchive(filePath: string, outputPath: string, onProgress: 
 
 async function flattenSingleRootDir(dir: string): Promise<void> {
 	const entries = await fs.promises.readdir(dir, { withFileTypes: true });
-	if (entries.length !== 1 || !entries[0].isDirectory()) {
+	const [root] = entries;
+	if (entries.length !== 1 || !root?.isDirectory()) {
 		return;
 	}
-	const rootDir = path.join(dir, entries[0].name);
+	const rootDir = path.join(dir, root.name);
 	for (const name of await fs.promises.readdir(rootDir)) {
 		await fs.promises.rename(path.join(rootDir, name), path.join(dir, name));
 	}

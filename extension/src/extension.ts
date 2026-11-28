@@ -19,6 +19,7 @@ import { PROJECT_FILE, Projects } from "./project";
 import { ProjectEditor } from "./projectEditor";
 import { Symbolizer } from "./symbolize";
 import { Tasks } from "./tasks";
+import { activate as activateSim } from "./sim/extension";
 import { Catalog } from "./templates";
 import { BrainTerminal } from "./terminal";
 import { createViews } from "./views";
@@ -28,6 +29,7 @@ const WALKTHROUGH = "sublinear.bromine#bromine.start";
 const DOCS_URL = "https://sub1inear.github.io/bromine-os/docs/";
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  activateSim(context);
   const log = vscode.window.createOutputChannel(OUTPUT_NAME, { log: true });
   const cli = new Cli(log);
   const activity = new Activity();
