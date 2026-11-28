@@ -1,3 +1,4 @@
+import { connectHost, type HostBridge } from "./bridge";
 import { h, icon, mount } from "./dom";
 import { applyTheme } from "./theme";
 
@@ -6,7 +7,12 @@ export interface AppOptions {
   readonly icon: string;
 }
 
-export function startApp(options: AppOptions): HTMLElement {
+export interface App {
+  readonly body: HTMLElement;
+  readonly host: HostBridge;
+}
+
+export function startApp(options: AppOptions): App {
   applyTheme();
   document.title = options.title;
   const body = h("div", { class: "app-body" });
@@ -23,5 +29,5 @@ export function startApp(options: AppOptions): HTMLElement {
       body,
     ),
   ]);
-  return body;
+  return { body, host: connectHost() };
 }

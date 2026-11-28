@@ -81,6 +81,15 @@ for (const [from, to] of CODICON_FILES) {
 fs.cpSync("assets/logos", "dist/logos", { recursive: true });
 fs.copyFileSync("assets/icon.png", "dist/logos/bromine.png");
 
+const UI_BUNDLE = "../ui/dist";
+const UI_ENTRY = `${UI_BUNDLE}/path/main.js`;
+
+if (!fs.existsSync(UI_ENTRY)) {
+  throw new Error(`${UI_ENTRY} is missing; run npm ci and npm run build in ui/ first`);
+}
+fs.rmSync("dist/ui", { recursive: true, force: true });
+fs.cpSync(UI_BUNDLE, "dist/ui", { recursive: true });
+
 const contexts = await Promise.all([
   esbuild.context({
     entryPoints: ["src/main.ts"],

@@ -22,6 +22,7 @@ const POLICY = [
   "font-src 'self'",
   "img-src 'self' data:",
   "script-src 'self'",
+  "connect-src 'self'",
 ].join("; ");
 
 const problemMatcher = {

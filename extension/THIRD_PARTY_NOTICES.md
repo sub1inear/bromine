@@ -24,6 +24,8 @@ contains or is derived from the following third-party code:
   [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)
   and its code under the MIT license. The extension ships `codicon.css` and
   `codicon.ttf` unmodified, with their license, in `dist/codicons/`.
+- The Bromine Path and Bromine Scope UI in `dist/ui/`, built from `ui/` in
+  this repository. It ships its own `LICENSE` and `THIRD_PARTY_NOTICES.md`.
 - npm packages bundled into `dist/extension.js`. Every build lists them, with
   their license texts, in `dist/THIRD_PARTY_LICENSES.txt`.
 

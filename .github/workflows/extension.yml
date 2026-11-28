@@ -18,12 +18,12 @@ on:
       - 'extension-v*'
     paths:
       - 'extension/**'
-      - 'ui/shared/**'
+      - 'ui/**'
       - '.github/workflows/extension.yml'
   pull_request:
     paths:
       - 'extension/**'
-      - 'ui/shared/**'
+      - 'ui/**'
       - '.github/workflows/extension.yml'
 
 permissions:
@@ -50,7 +50,15 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: |
+            extension/package-lock.json
+            ui/package-lock.json
+
+      - name: Build UI
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
 
       - run: npm ci
 

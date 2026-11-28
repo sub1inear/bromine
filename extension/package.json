@@ -273,6 +273,18 @@
         "category": "Bromine Sim",
         "enablement": "bromine.sim.hasProject",
         "icon": "$(debug-alt)"
+      },
+      {
+        "command": "bromine.path.open",
+        "title": "Open Path",
+        "category": "Bromine Path",
+        "icon": "$(milestone)"
+      },
+      {
+        "command": "bromine.scope.open",
+        "title": "Open Scope",
+        "category": "Bromine Scope",
+        "icon": "$(pulse)"
       }
     ],
     "walkthroughs": [
