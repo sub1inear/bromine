@@ -7,7 +7,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::ffi::{OsStr, OsString};
-use std::fs;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
@@ -18,7 +17,9 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
 
-use crate::compile_commands::{self, Capture, Compilation, Destination, Language, WRAPPER_COMMAND};
+use crate::compile_commands::{
+    self, Capture, Compilation, Destination, LINK_COMMAND, Language, WRAPPER_COMMAND,
+};
 use crate::executables::{self, PATH_VARIABLE};
 use crate::locations::Locations;
 use crate::output::Output;
@@ -35,8 +36,11 @@ const STDOUT: &str = "stdout";
 const STDERR: &str = "stderr";
 const DRY_RUN_FLAG: &str = "--dry-run";
 const OUTPUT_FLAG: &str = " -o ";
+const LINKER_OUTPUT_FLAG: &str = ",-o,";
 const QUOTE_CHARACTERS: [char; 3] = ['"', '\'', ','];
+const PATH_TERMINATORS: [char; 4] = [' ', '\t', ',', ';'];
 const COMPILE_TASK: &str = "Compiling";
+const LINK_TASK: &str = "Linking";
 const FINAL_STEPS: u64 = 1;
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
 
@@ -97,13 +101,13 @@ pub fn build(directory: &Path, build: Build, out: &Output) -> Result<Outcome> {
         capture.configure(&mut command)?;
         Ok(command)
     };
-    let planned = match out.json() && build.echo == Echo::Show {
+    let plan = match out.json() && build.echo == Echo::Show {
         true => planned(prepare(&[DRY_RUN_FLAG])?),
-        false => 0,
+        false => Plan::default(),
     };
-    let watch = (planned > 0).then(|| Watch {
-        directory: capture.directory(),
-        total: planned + FINAL_STEPS,
+    let watch = (plan.compiles + plan.links > 0).then_some(Watch {
+        capture: &capture,
+        plan,
     });
     let status = execute(prepare(&[])?, build.echo, out, watch)?;
 
@@ -154,39 +158,59 @@ fn sysroot(directory: &Path, language: Language) -> Result<Vec<String>> {
     Ok(compile_commands::search_list(&text))
 }
 
-fn planned(mut command: Command) -> u64 {
+#[derive(Default)]
+struct Plan {
+    compiles: u64,
+    links: u64,
+}
+
+fn planned(mut command: Command) -> Plan {
     let Ok(output) = command.stdin(Stdio::null()).stderr(Stdio::null()).output() else {
-        return 0;
+        return Plan::default();
     };
     if !output.status.success() {
-        return 0;
+        return Plan::default();
     }
-    let marker = format!(" {WRAPPER_COMMAND} ");
     let text = String::from_utf8_lossy(&output.stdout);
-    let outputs: BTreeSet<&str> = text
-        .lines()
-        .filter_map(|line| line.split_once(&marker))
-        .map(|(_, rest)| {
-            rest.split_once(OUTPUT_FLAG)
-                .and_then(|(_, path)| path.split_whitespace().next())
-                .unwrap_or(rest)
-                .trim_matches(QUOTE_CHARACTERS)
-        })
-        .collect();
-    outputs.len() as u64
+    let count = |wrapper: &str| {
+        let marker = format!(" {wrapper} ");
+        let outputs: BTreeSet<&str> = text
+            .lines()
+            .filter_map(|line| line.split_once(&marker))
+            .map(|(_, rest)| {
+                rest.split_once(OUTPUT_FLAG)
+                    .or_else(|| rest.split_once(LINKER_OUTPUT_FLAG))
+                    .and_then(|(_, path)| path.split(PATH_TERMINATORS).next())
+                    .unwrap_or(rest)
+                    .trim_matches(QUOTE_CHARACTERS)
+            })
+            .collect();
+        outputs.len() as u64
+    };
+    Plan {
+        compiles: count(WRAPPER_COMMAND),
+        links: count(LINK_COMMAND),
+    }
 }
 
 struct Watch<'a> {
-    directory: &'a Path,
-    total: u64,
+    capture: &'a Capture,
+    plan: Plan,
 }
 
 impl Watch<'_> {
     fn run(&self, finished: &AtomicBool, out: &Output) {
+        let total = self.plan.compiles + self.plan.links.max(FINAL_STEPS);
         let mut progress = out.progress(COMPILE_TASK);
         while !finished.load(Ordering::Relaxed) {
-            let started = fs::read_dir(self.directory).map_or(0, |entries| entries.count()) as u64;
-            progress.update(started.min(self.total - FINAL_STEPS), Some(self.total));
+            let steps = self.capture.steps();
+            if steps.compiling > 0 {
+                progress.rename(COMPILE_TASK);
+            } else if steps.linking > 0 {
+                progress.rename(LINK_TASK);
+            }
+            let done = steps.compiled.min(self.plan.compiles) + steps.linked.min(self.plan.links);
+            progress.update(done.min(total - FINAL_STEPS), Some(total));
             thread::sleep(POLL_INTERVAL);
         }
     }

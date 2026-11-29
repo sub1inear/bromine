@@ -226,6 +226,13 @@ pub struct Progress<'a> {
 }
 
 impl Progress<'_> {
+    pub fn rename(&mut self, task: &str) {
+        if self.task != task {
+            self.task = task.to_owned();
+            self.step = None;
+        }
+    }
+
     pub fn update(&mut self, done: u64, total: Option<u64>) {
         let step = match total {
             Some(total) if total > 0 => done.saturating_mul(PERCENT) / total,

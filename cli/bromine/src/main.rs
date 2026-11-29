@@ -26,11 +26,14 @@ use output::{Level, Mode, Output};
 
 fn main() -> ExitCode {
     let mut raw = std::env::args_os().skip(1);
-    if raw
-        .next()
-        .is_some_and(|first| first == compile_commands::WRAPPER_COMMAND)
-    {
-        return compile_commands::wrap(raw.collect());
+    match raw.next() {
+        Some(first) if first == compile_commands::WRAPPER_COMMAND => {
+            return compile_commands::wrap(raw.collect());
+        }
+        Some(first) if first == compile_commands::LINK_COMMAND => {
+            return compile_commands::wrap_link(raw.collect());
+        }
+        _ => {}
     }
     let args: Vec<String> = std::env::args().collect();
     let mut root = Cli::command();

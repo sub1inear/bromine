@@ -21,9 +21,19 @@ use serde_json::ser::PrettyFormatter;
 use crate::scratch::Scratch;
 
 pub const WRAPPER_COMMAND: &str = "__compile";
+pub const LINK_COMMAND: &str = "__link";
 pub const FILE_NAME: &str = "compile_commands.json";
 const CAPTURE_VARIABLE: &str = "BROMINE_COMPILE_CAPTURE";
 const CAPTURE_PREFIX: &str = "bromine-compile-";
+const STEPS_VARIABLE: &str = "BROMINE_BUILD_STEPS";
+const STEPS_PREFIX: &str = "bromine-steps-";
+const LINKER_VARIABLE: &str = "LD";
+const LINKER: &str = "$(ARCHTUPLE)g++";
+const INVOCATION_EXTENSION: &str = "json";
+const COMPILING_EXTENSION: &str = "compiling";
+const COMPILED_EXTENSION: &str = "compiled";
+const LINKING_EXTENSION: &str = "linking";
+const LINKED_EXTENSION: &str = "linked";
 const MAX_ATTEMPTS: u32 = 64;
 const INDENT: &[u8] = b"    ";
 const FILE_KEY: &str = "file";
@@ -157,22 +167,57 @@ pub fn wrap(args: Vec<OsString>) -> ExitCode {
     }
     let mut command = Command::new(&compiler);
     command.args(&args);
-    execute(command, &compiler)
+    tracked(Step::Compile, command, &compiler)
 }
 
-#[cfg(unix)]
-fn execute(mut command: Command, compiler: &OsString) -> ExitCode {
-    use std::os::unix::process::CommandExt;
-    let error = command.exec();
-    eprintln!(
-        "Error: could not run {}: {error}",
-        compiler.to_string_lossy()
-    );
-    ExitCode::FAILURE
+pub fn wrap_link(args: Vec<OsString>) -> ExitCode {
+    let mut args = args.into_iter();
+    let Some(linker) = args.next() else {
+        eprintln!("Error: {LINK_COMMAND} needs a linker");
+        return ExitCode::FAILURE;
+    };
+    let mut command = Command::new(&linker);
+    command.args(args);
+    tracked(Step::Link, command, &linker)
 }
 
-#[cfg(not(unix))]
-fn execute(mut command: Command, compiler: &OsString) -> ExitCode {
+#[derive(Clone, Copy)]
+enum Step {
+    Compile,
+    Link,
+}
+
+impl Step {
+    fn running(self) -> &'static str {
+        match self {
+            Self::Compile => COMPILING_EXTENSION,
+            Self::Link => LINKING_EXTENSION,
+        }
+    }
+
+    fn finished(self) -> &'static str {
+        match self {
+            Self::Compile => COMPILED_EXTENSION,
+            Self::Link => LINKED_EXTENSION,
+        }
+    }
+}
+
+fn tracked(step: Step, command: Command, program: &OsString) -> ExitCode {
+    let marker = env::var_os(STEPS_VARIABLE).and_then(|steps| {
+        unique_file(Path::new(&steps), step.running())
+            .map(|(path, _)| path)
+            .inspect_err(|error| eprintln!("Warning: could not record a build step: {error:#}"))
+            .ok()
+    });
+    let code = run(command, program);
+    if let Some(marker) = marker {
+        fs::rename(&marker, marker.with_extension(step.finished())).ok();
+    }
+    code
+}
+
+fn run(mut command: Command, program: &OsString) -> ExitCode {
     match command.status() {
         Ok(status) => status
             .code()
@@ -181,7 +226,7 @@ fn execute(mut command: Command, compiler: &OsString) -> ExitCode {
         Err(error) => {
             eprintln!(
                 "Error: could not run {}: {error}",
-                compiler.to_string_lossy()
+                program.to_string_lossy()
             );
             ExitCode::FAILURE
         }
@@ -198,29 +243,44 @@ fn record(capture: &Path, language: Language, args: &[OsString]) -> Result<()> {
             .collect(),
     };
     let contents = serde_json::to_vec(&invocation)?;
+    let (_, mut file) = unique_file(capture, INVOCATION_EXTENSION)?;
+    Ok(file.write_all(&contents)?)
+}
+
+fn unique_file(directory: &Path, extension: &str) -> Result<(PathBuf, fs::File)> {
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |time| time.as_nanos());
     let pid = process::id();
     for attempt in 0..MAX_ATTEMPTS {
-        let path = capture.join(format!("{pid}-{stamp}-{attempt}.json"));
+        let path = directory.join(format!("{pid}-{stamp}-{attempt}.{extension}"));
         match OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(mut file) => return Ok(file.write_all(&contents)?),
+            Ok(file) => return Ok((path, file)),
             Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
             Err(error) => return Err(error.into()),
         }
     }
-    bail!("no free file name in {}", capture.display())
+    bail!("no free file name in {}", directory.display())
+}
+
+#[derive(Default)]
+pub struct Steps {
+    pub compiling: u64,
+    pub compiled: u64,
+    pub linking: u64,
+    pub linked: u64,
 }
 
 pub struct Capture {
     scratch: Scratch,
+    steps: Scratch,
 }
 
 impl Capture {
     pub fn new() -> Result<Self> {
         Ok(Self {
             scratch: Scratch::new(CAPTURE_PREFIX)?,
+            steps: Scratch::new(STEPS_PREFIX)?,
         })
     }
 
@@ -235,12 +295,35 @@ impl Capture {
                 language.compiler()
             ));
         }
+        command.arg(format!(
+            "{LINKER_VARIABLE}=\"{exe}\" {LINK_COMMAND} {LINKER}"
+        ));
         command.env(CAPTURE_VARIABLE, self.scratch.path());
+        command.env(STEPS_VARIABLE, self.steps.path());
         Ok(())
     }
 
-    pub fn directory(&self) -> &Path {
-        self.scratch.path()
+    pub fn steps(&self) -> Steps {
+        let mut steps = Steps::default();
+        for entry in fs::read_dir(self.steps.path())
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let count = match entry
+                .path()
+                .extension()
+                .and_then(|extension| extension.to_str())
+            {
+                Some(COMPILING_EXTENSION) => &mut steps.compiling,
+                Some(COMPILED_EXTENSION) => &mut steps.compiled,
+                Some(LINKING_EXTENSION) => &mut steps.linking,
+                Some(LINKED_EXTENSION) => &mut steps.linked,
+                _ => continue,
+            };
+            *count += 1;
+        }
+        steps
     }
 
     pub fn compilations(&self) -> Result<Vec<Compilation>> {
