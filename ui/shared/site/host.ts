@@ -1,9 +1,12 @@
 import type { UiApp } from "../envelope";
+import type { Library } from "../libraries";
 import { HostModule, type HostReply } from "./module";
-import { type Library, PROJECT_ROOT, ROUTE_FILE, Workspace } from "./workspace";
+import { PROJECT_ROOT, ROUTE_FILE, Workspace } from "./workspace";
 
 const POLL_MS = 500;
 const STARTER_ROUTE = "autonomous";
+const SWITCH_QUESTION =
+  "Start over in another library? The current code is cleared, so copy it first if you need it.";
 
 function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -11,12 +14,14 @@ function describe(error: unknown): string {
 
 export interface SiteControls {
   readonly library: Library;
+  readonly kept: string;
   code(): string;
   paste(text: string): void;
   switchLibrary(library: Library): void;
 }
 
 export class SiteHost implements SiteControls {
+  readonly kept = "It stays in this browser.";
   private module: HostModule | undefined;
   private readonly workspace = new Workspace();
   private readonly pending: unknown[] = [];
@@ -47,6 +52,9 @@ export class SiteHost implements SiteControls {
   }
 
   switchLibrary(library: Library): void {
+    if (library === this.library || (!this.workspace.empty && !confirm(SWITCH_QUESTION))) {
+      return;
+    }
     Workspace.switchLibrary(library);
     location.reload();
   }

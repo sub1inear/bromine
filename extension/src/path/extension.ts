@@ -4,6 +4,7 @@ import type { Projects } from "../os/project";
 import type { Cli } from "../shared/cli";
 import { PathEditor } from "./editor";
 import { RouteIndex, SOURCE_LANGUAGES } from "./index";
+import { Scratch } from "./scratch";
 import { PathServer } from "./server";
 
 const OPEN_COMMAND = "bromine.path.open";
@@ -38,7 +39,7 @@ class RouteLenses implements vscode.CodeLensProvider {
   ): Promise<vscode.CodeLens[]> {
     let routes: Route[];
     try {
-      routes = await this.server.routes(document.uri.fsPath, document.getText());
+      routes = await this.server.routes({ file: document.uri.fsPath, text: document.getText() });
     } catch (error) {
       this.log.debug(`path routes ${document.uri.fsPath}: ${String(error)}`);
       return [];
@@ -65,7 +66,7 @@ async function pickRoute(
     return undefined;
   }
   const document = editor.document;
-  const routes = await server.routes(document.uri.fsPath, document.getText());
+  const routes = await server.routes({ file: document.uri.fsPath, text: document.getText() });
   const cursor = byteOffset(document, editor.selection.active);
   const containing = routes.find(
     (route) => route.range.start <= cursor && cursor <= route.range.end,
@@ -92,7 +93,8 @@ export function activate(context: vscode.ExtensionContext, services: PathService
     server,
     services.log,
   );
-  const editor = new PathEditor(context, server, index);
+  const scratch = new Scratch(context.globalState, context.globalStorageUri);
+  const editor = new PathEditor(context, server, index, scratch);
   context.subscriptions.push(
     server,
     index,

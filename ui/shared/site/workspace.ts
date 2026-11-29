@@ -1,14 +1,8 @@
 import { Directory, File, type Inode, PreopenDirectory } from "@bjorn3/browser_wasi_shim";
+import { type Library, libraryNamed } from "../libraries";
 
 export const PROJECT_ROOT = "/project";
 export const ROUTE_FILE = `${PROJECT_ROOT}/src/routes.cpp`;
-export const LIBRARIES = [
-  { name: "bromine", label: "bromine-lib" },
-  { name: "lemlib", label: "LemLib" },
-  { name: "ez", label: "EZ-Template" },
-] as const;
-
-export type Library = (typeof LIBRARIES)[number]["name"];
 
 const SOURCE_DIR = "src";
 const FILE_NAME = "routes.cpp";
@@ -17,8 +11,7 @@ const LIBRARY_KEY = "bromine.site.library";
 const DEFAULT_LIBRARY: Library = "lemlib";
 
 function storedLibrary(): Library {
-  const stored = localStorage.getItem(LIBRARY_KEY);
-  return LIBRARIES.find((library) => library.name === stored)?.name ?? DEFAULT_LIBRARY;
+  return libraryNamed(localStorage.getItem(LIBRARY_KEY)) ?? DEFAULT_LIBRARY;
 }
 
 export class Workspace {

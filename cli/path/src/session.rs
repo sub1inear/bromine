@@ -11,13 +11,15 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::create::{self, NewRoute};
-use crate::dialect::Dialect;
+use crate::dialect::{self, Dialect};
 use crate::edit::{self, Edit, TextEdit};
 use crate::export::{self, Output};
 use crate::model::Route;
 use crate::parse;
 
 const ID: &str = "id";
+const PARAMS: &str = "params";
+const DIALECT: &str = "dialect";
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "method", content = "params", rename_all = "camelCase")]
@@ -76,8 +78,21 @@ pub fn find_route(text: &str, file: &Path, name: &str, dialect: &Dialect) -> Res
         .with_context(|| format!("no route named {name} in {}", file.display()))
 }
 
-fn handle(request: Request, dialect_for: &dyn Fn(&Path) -> &'static Dialect) -> Result<Value> {
-    let dialect = dialect_for(request.file());
+fn requested_dialect(value: &mut Value) -> Result<Option<&'static Dialect>> {
+    let Some(name) = value
+        .get_mut(PARAMS)
+        .and_then(Value::as_object_mut)
+        .and_then(|params| params.remove(DIALECT))
+    else {
+        return Ok(None);
+    };
+    let name = name.as_str().context("the dialect is not a string")?;
+    dialect::named(name)
+        .map(Some)
+        .with_context(|| format!("unknown dialect {name}"))
+}
+
+fn handle(request: Request, dialect: &'static Dialect) -> Result<Value> {
     match request {
         Request::Routes { file, text } => {
             Ok(serde_json::to_value(parse::routes(&text, &file, dialect)?)?)
@@ -127,9 +142,11 @@ pub fn respond(line: &str, dialect_for: &dyn Fn(&Path) -> &'static Dialect) -> S
             if let Some(object) = value.as_object_mut() {
                 id = object.remove(ID).unwrap_or(Value::Null);
             }
-            serde_json::from_value::<Request>(value).context("unknown request")
-        })
-        .and_then(|request| handle(request, dialect_for));
+            let requested = requested_dialect(&mut value)?;
+            let request = serde_json::from_value::<Request>(value).context("unknown request")?;
+            let dialect = requested.unwrap_or_else(|| dialect_for(request.file()));
+            handle(request, dialect)
+        });
     let response = match outcome {
         Ok(result) => json!({ ID: id, "result": result }),
         Err(error) => json!({ ID: id, "error": { "message": format!("{error:#}") } }),

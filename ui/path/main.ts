@@ -8,8 +8,9 @@ import { ExportPanel } from "./export";
 import { SegmentList } from "./list";
 import { RoutePicker } from "./picker";
 import { RoutePlayer } from "./player";
-import type { Edit, FromPath, Route, ToPath } from "./protocol";
+import type { Edit, FromPath, Route, ScratchState, ToPath } from "./protocol";
 import { segmentsOf } from "./route";
+import { HostScratch } from "./scratch";
 import { siteToolbar } from "./site";
 
 const EMPTY_TEXT = "Pick a route or create one";
@@ -110,17 +111,21 @@ const importButton = iconButton("folder-opened", "Import a path.jerryio file", (
 });
 importButton.disabled = true;
 picker.toolbar.append(importButton, importInput, exporter.toggle, undoButton, redoButton);
-if (host.site) {
-  const notice = h("span", { class: "muted" });
-  picker.toolbar.append(
-    h("span", { class: "scope-pane-spacer" }),
-    notice,
-    ...siteToolbar(host.site, (text) => {
-      notice.textContent = text;
-    }).elements,
-  );
-}
+const scratch = new HostScratch(post);
+const notice = h("span", { class: "muted" });
+const codeTools = siteToolbar(host.site ?? scratch, (text) => {
+  notice.textContent = text;
+});
+const scratchTools = [h("span", { class: "scope-pane-spacer" }), notice, ...codeTools.elements];
+picker.toolbar.append(...scratchTools);
 picker.element.append(exporter.element);
+showCodeTools(host.site !== null);
+
+function showCodeTools(shown: boolean): void {
+  for (const element of scratchTools) {
+    element.classList.toggle("hidden", !shown);
+  }
+}
 
 function setHistory(canUndo: boolean, canRedo: boolean): void {
   hasHistory = true;
@@ -128,6 +133,26 @@ function setHistory(canUndo: boolean, canRedo: boolean): void {
   redoButton.disabled = !canRedo;
   undoButton.classList.remove("hidden");
   redoButton.classList.remove("hidden");
+}
+
+function clearHistory(): void {
+  hasHistory = false;
+  for (const historyButton of [undoButton, redoButton]) {
+    historyButton.disabled = true;
+    historyButton.classList.add("hidden");
+  }
+}
+
+function setScratch(state: ScratchState | null): void {
+  if (host.site) {
+    return;
+  }
+  scratch.set(state);
+  codeTools.update();
+  showCodeTools(scratch.open);
+  if (!scratch.open) {
+    clearHistory();
+  }
 }
 
 body.append(
@@ -160,6 +185,9 @@ function receive(message: ToPath): void {
       return;
     case "history":
       setHistory(message.canUndo, message.canRedo);
+      return;
+    case "scratch":
+      setScratch(message.scratch);
       return;
     case "error":
       problem.textContent = message.message;

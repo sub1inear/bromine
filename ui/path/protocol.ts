@@ -1,3 +1,5 @@
+import type { Library } from "../shared/libraries";
+
 export interface TextRange {
   readonly start: number;
   readonly end: number;
@@ -151,7 +153,13 @@ export type ToPath =
       readonly insert: boolean;
     } & ExportResult)
   | { readonly type: "history"; readonly canUndo: boolean; readonly canRedo: boolean }
+  | { readonly type: "scratch"; readonly scratch: ScratchState | null }
   | { readonly type: "error"; readonly message: string };
+
+export interface ScratchState {
+  readonly library: Library;
+  readonly code: string;
+}
 
 export type FromPath =
   | { readonly type: "edit"; readonly edit: Edit }
@@ -160,4 +168,6 @@ export type FromPath =
   | { readonly type: "export"; readonly to: string }
   | { readonly type: "insert"; readonly code: string }
   | { readonly type: "undo" }
-  | { readonly type: "redo" };
+  | { readonly type: "redo" }
+  | { readonly type: "paste"; readonly code: string }
+  | { readonly type: "library"; readonly library: Library };

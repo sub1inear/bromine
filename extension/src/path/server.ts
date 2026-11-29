@@ -1,8 +1,15 @@
 import * as vscode from "vscode";
 import type { Edit, EditResult, ExportResult, Route } from "../../../ui/path/protocol";
+import type { Library } from "../../../ui/shared/libraries";
 import type { Cli, Session } from "../shared/cli";
 
 const SERVE_ARGS = ["path", "serve", "--stdio"];
+
+export interface RouteSource {
+  readonly file: string;
+  readonly text: string;
+  readonly dialect?: Library;
+}
 
 interface Pending {
   readonly resolve: (value: unknown) => void;
@@ -39,24 +46,24 @@ export class PathServer implements vscode.Disposable {
     private readonly log: vscode.LogOutputChannel,
   ) {}
 
-  routes(file: string, text: string): Promise<Route[]> {
-    return this.request("routes", { file, text }) as Promise<Route[]>;
+  routes(source: RouteSource): Promise<Route[]> {
+    return this.request("routes", source) as Promise<Route[]>;
   }
 
-  route(file: string, text: string, name: string): Promise<Route> {
-    return this.request("route", { file, text, name }) as Promise<Route>;
+  route(source: RouteSource, name: string): Promise<Route> {
+    return this.request("route", { ...source, name }) as Promise<Route>;
   }
 
-  edit(file: string, text: string, name: string, edit: Edit): Promise<EditResult> {
-    return this.request("edit", { file, text, name, edit }) as Promise<EditResult>;
+  edit(source: RouteSource, name: string, edit: Edit): Promise<EditResult> {
+    return this.request("edit", { ...source, name, edit }) as Promise<EditResult>;
   }
 
-  create(file: string, text: string, name: string): Promise<EditResult> {
-    return this.request("create", { file, text, name }) as Promise<EditResult>;
+  create(source: RouteSource, name: string): Promise<EditResult> {
+    return this.request("create", { ...source, name }) as Promise<EditResult>;
   }
 
-  export(file: string, text: string, name: string, to: string): Promise<ExportResult> {
-    return this.request("export", { file, text, name, to }) as Promise<ExportResult>;
+  export(source: RouteSource, name: string, to: string): Promise<ExportResult> {
+    return this.request("export", { ...source, name, to }) as Promise<ExportResult>;
   }
 
   dispose(): void {

@@ -1,17 +1,34 @@
 import * as vscode from "vscode";
 import type { Edit, FromPath, Route, TextEdit, ToPath } from "../../../ui/path/protocol";
+import type { Library } from "../../../ui/shared/libraries";
 import { UiPanel } from "../shared/uiPanel";
 import type { RouteIndex, RouteList } from "./index";
-import type { PathServer } from "./server";
+import { libraryExports, STARTER_ROUTE, type Scratch } from "./scratch";
+import type { PathServer, RouteSource } from "./server";
 
 const SYNC_DELAY_MS = 150;
 
 interface Target {
-  readonly uri: vscode.Uri;
+  readonly file: string;
   readonly name: string;
 }
 
-const FROM_PATH_TYPES = new Set<unknown>(["edit", "open", "create", "export", "insert"]);
+interface Opened {
+  readonly source: RouteSource;
+  readonly write: (edits: readonly TextEdit[]) => Promise<void>;
+}
+
+const FROM_PATH_TYPES = new Set<unknown>([
+  "edit",
+  "open",
+  "create",
+  "export",
+  "insert",
+  "undo",
+  "redo",
+  "paste",
+  "library",
+]);
 const FILE_SCHEME = "file";
 const LINE_PATTERN = /\r?\n/;
 const CRLF = "\r\n";
@@ -20,6 +37,10 @@ const LEADING_WHITESPACE = /^\s*/;
 const FILES_SECTION = "files";
 const AUTO_SAVE = "autoSave";
 const SAVE_ON_FOCUS_CHANGE = "onFocusChange";
+const SWITCH_QUESTION = "Start over in another library?";
+const SWITCH_DETAIL = "The scratch code is cleared, so copy it first if you need it.";
+const SWITCH_ACTION = "Start Over";
+const NO_INSERT_EDITOR = "Open a file to insert the code into.";
 
 function isFromPath(value: unknown): value is FromPath {
   return (
@@ -43,6 +64,7 @@ export class PathEditor implements vscode.Disposable {
   private panel: UiPanel | undefined;
   private target: Target | undefined;
   private generation = 0;
+  private routesGeneration = 0;
   private timer: NodeJS.Timeout | undefined;
   private queue: Promise<void> = Promise.resolve();
   private lastEditor: vscode.TextEditor | undefined = vscode.window.activeTextEditor;
@@ -53,6 +75,7 @@ export class PathEditor implements vscode.Disposable {
     private readonly context: vscode.ExtensionContext,
     private readonly server: PathServer,
     private readonly index: RouteIndex,
+    private readonly scratch: Scratch,
   ) {
     this.subscriptions.push(
       vscode.workspace.onDidChangeTextDocument((event) => {
@@ -61,7 +84,7 @@ export class PathEditor implements vscode.Disposable {
         }
       }),
       index.onDidChange((list) => {
-        this.postRoutes(list);
+        void this.postRoutes(list);
       }),
       index.onDidFail((reason) => {
         this.post({ type: "error", message: `Could not list routes: ${reason}` });
@@ -76,12 +99,13 @@ export class PathEditor implements vscode.Disposable {
 
   show(): void {
     this.attach();
+    if (!this.target) {
+      this.enqueue(() => this.openScratch());
+    }
   }
 
   open(uri: vscode.Uri, name: string): void {
-    this.target = { uri, name };
-    this.attach();
-    void this.sync();
+    this.openFile(uri.fsPath, name);
   }
 
   dispose(): void {
@@ -90,6 +114,12 @@ export class PathEditor implements vscode.Disposable {
     for (const subscription of this.subscriptions) {
       subscription.dispose();
     }
+  }
+
+  private openFile(file: string, name: string): void {
+    this.target = { file, name };
+    this.attach();
+    void this.sync();
   }
 
   private attach(): void {
@@ -116,12 +146,22 @@ export class PathEditor implements vscode.Disposable {
         this.index.stop();
       }
     });
-    this.postRoutes(this.index.list);
+    void this.postRoutes(this.index.list);
     this.index.start();
   }
 
-  private postRoutes(list: RouteList): void {
-    this.post({ type: "routes", routes: list.routes, files: list.files, exports: list.exports });
+  private async postRoutes(list: RouteList): Promise<void> {
+    const generation = ++this.routesGeneration;
+    const routes = await this.server.routes(this.scratch.source).catch(() => []);
+    if (generation !== this.routesGeneration) {
+      return;
+    }
+    this.post({
+      type: "routes",
+      routes: [...list.routes, ...this.scratch.entries(routes)],
+      files: [...list.files, this.scratch.sourceFile],
+      exports: list.exports.length > 0 ? list.exports : libraryExports(),
+    });
   }
 
   private receive(message: FromPath): void {
@@ -130,10 +170,10 @@ export class PathEditor implements vscode.Disposable {
         this.enqueue(() => this.apply(message.edit));
         break;
       case "open":
-        this.open(vscode.Uri.file(message.file), message.name);
+        this.openFile(message.file, message.name);
         break;
       case "create":
-        this.enqueue(() => this.create(vscode.Uri.file(message.file), message.name));
+        this.enqueue(() => this.create(message.file, message.name));
         break;
       case "export":
         void this.export(message.to);
@@ -142,13 +182,30 @@ export class PathEditor implements vscode.Disposable {
         void this.insert(message.code);
         break;
       case "undo":
+        this.enqueue(() => this.step(() => this.scratch.undo()));
+        break;
       case "redo":
+        this.enqueue(() => this.step(() => this.scratch.redo()));
+        break;
+      case "paste":
+        this.enqueue(() => this.paste(message.code));
+        break;
+      case "library":
+        this.enqueue(() => this.switchLibrary(message.library));
         break;
     }
   }
 
+  private isScratch(target: Target | undefined = this.target): boolean {
+    return target !== undefined && this.scratch.isFile(target.file);
+  }
+
   private isTarget(uri: vscode.Uri): boolean {
-    return this.target?.uri.toString() === uri.toString();
+    return (
+      this.target !== undefined &&
+      !this.isScratch() &&
+      vscode.Uri.file(this.target.file).toString() === uri.toString()
+    );
   }
 
   private post(message: ToPath): void {
@@ -162,6 +219,25 @@ export class PathEditor implements vscode.Disposable {
     }, SYNC_DELAY_MS);
   }
 
+  private async opened(file: string): Promise<Opened> {
+    if (this.scratch.isFile(file)) {
+      const source = this.scratch.source;
+      return {
+        source,
+        write: async (edits) => {
+          await this.scratch.apply(source.text, edits);
+          await this.postRoutes(this.index.list);
+        },
+      };
+    }
+    const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+    const version = document.version;
+    return {
+      source: { file, text: document.getText() },
+      write: (edits) => this.applyEdits(document, version, edits),
+    };
+  }
+
   private async sync(editError: string | null = null): Promise<void> {
     const target = this.target;
     if (!target) {
@@ -171,15 +247,29 @@ export class PathEditor implements vscode.Disposable {
     let route: Route | null = null;
     let error = editError;
     try {
-      const document = await vscode.workspace.openTextDocument(target.uri);
-      route = await this.server.route(target.uri.fsPath, document.getText(), target.name);
+      const { source } = await this.opened(target.file);
+      route = await this.server.route(source, target.name);
     } catch (caught) {
       error ??= message(caught);
     }
     if (generation !== this.generation || this.target !== target) {
       return;
     }
-    this.post({ type: "route", file: target.uri.fsPath, name: target.name, route, error });
+    this.post({ type: "route", file: target.file, name: target.name, route, error });
+    this.postScratch();
+  }
+
+  private postScratch(): void {
+    if (!this.isScratch()) {
+      this.post({ type: "scratch", scratch: null });
+      return;
+    }
+    this.post({ type: "scratch", scratch: this.scratch.state });
+    this.post({
+      type: "history",
+      canUndo: this.scratch.canUndo,
+      canRedo: this.scratch.canRedo,
+    });
   }
 
   private enqueue(task: () => Promise<void>): void {
@@ -188,12 +278,23 @@ export class PathEditor implements vscode.Disposable {
     });
   }
 
-  private async create(uri: vscode.Uri, name: string): Promise<void> {
+  private async openScratch(): Promise<void> {
+    const [first] = await this.server.routes(this.scratch.source);
+    if (this.target && !this.isScratch()) {
+      return;
+    }
+    if (first) {
+      this.openFile(this.scratch.file, first.name);
+    } else {
+      await this.create(this.scratch.file, STARTER_ROUTE);
+    }
+  }
+
+  private async create(file: string, name: string): Promise<void> {
     try {
-      const document = await vscode.workspace.openTextDocument(uri);
-      const version = document.version;
-      const result = await this.server.create(uri.fsPath, document.getText(), name);
-      await this.applyEdits(document, version, result.edits);
+      const { source, write } = await this.opened(file);
+      const result = await this.server.create(source, name);
+      await write(result.edits);
     } catch (caught) {
       const error = message(caught);
       if (this.target) {
@@ -203,8 +304,45 @@ export class PathEditor implements vscode.Disposable {
       }
       return;
     }
-    this.open(uri, name);
-    await this.index.refresh(false);
+    this.openFile(file, name);
+    if (!this.scratch.isFile(file)) {
+      await this.index.refresh(false);
+    }
+  }
+
+  private async step(change: () => Promise<void>): Promise<void> {
+    if (!this.isScratch()) {
+      return;
+    }
+    await change();
+    await this.postRoutes(this.index.list);
+    await this.sync();
+  }
+
+  private async paste(code: string): Promise<void> {
+    await this.scratch.replace(code);
+    await this.postRoutes(this.index.list);
+    await this.openScratch();
+  }
+
+  private async switchLibrary(library: Library): Promise<void> {
+    if (library === this.scratch.state.library) {
+      return;
+    }
+    if (this.scratch.state.code.trim() !== "") {
+      const answer = await vscode.window.showWarningMessage(
+        SWITCH_QUESTION,
+        { modal: true, detail: SWITCH_DETAIL },
+        SWITCH_ACTION,
+      );
+      if (answer !== SWITCH_ACTION) {
+        this.postScratch();
+        return;
+      }
+    }
+    await this.scratch.switchLibrary(library);
+    await this.openScratch();
+    await this.postRoutes(this.index.list);
   }
 
   private async applyEdits(
@@ -251,15 +389,9 @@ export class PathEditor implements vscode.Disposable {
     }
     let error: string | null = null;
     try {
-      const document = await vscode.workspace.openTextDocument(target.uri);
-      const version = document.version;
-      const result = await this.server.edit(
-        target.uri.fsPath,
-        document.getText(),
-        target.name,
-        edit,
-      );
-      await this.applyEdits(document, version, result.edits);
+      const { source, write } = await this.opened(target.file);
+      const result = await this.server.edit(source, target.name, edit);
+      await write(result.edits);
     } catch (caught) {
       error = message(caught);
     }
@@ -272,13 +404,8 @@ export class PathEditor implements vscode.Disposable {
       return;
     }
     try {
-      const document = await vscode.workspace.openTextDocument(target.uri);
-      const result = await this.server.export(
-        target.uri.fsPath,
-        document.getText(),
-        target.name,
-        to,
-      );
+      const { source } = await this.opened(target.file);
+      const result = await this.server.export(source, target.name, to);
       this.post({ type: "exported", to, insert: true, ...result });
     } catch (caught) {
       this.post({ type: "error", message: message(caught) });
@@ -297,8 +424,11 @@ export class PathEditor implements vscode.Disposable {
     const target = this.target;
     const editor =
       this.insertionEditor() ??
-      (target ? await vscode.window.showTextDocument(target.uri, { preview: false }) : undefined);
+      (target && !this.isScratch(target)
+        ? await vscode.window.showTextDocument(vscode.Uri.file(target.file), { preview: false })
+        : undefined);
     if (!editor) {
+      void vscode.window.showInformationMessage(NO_INSERT_EDITOR);
       return;
     }
     const line = editor.document.lineAt(editor.selection.active.line).text;

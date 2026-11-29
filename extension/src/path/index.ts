@@ -204,7 +204,9 @@ export class RouteIndex implements vscode.Disposable {
     );
     for (const document of dirty) {
       const file = document.uri.fsPath;
-      const routes = await this.server.routes(file, document.getText()).catch(() => undefined);
+      const routes = await this.server
+        .routes({ file, text: document.getText() })
+        .catch(() => undefined);
       if (!routes) {
         continue;
       }

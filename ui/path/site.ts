@@ -1,16 +1,15 @@
 import { button, h } from "../shared/dom";
+import { LIBRARIES, libraryNamed } from "../shared/libraries";
 import type { SiteControls } from "../shared/site/host";
-import { LIBRARIES, type Library } from "../shared/site/workspace";
 
 const COPIED_TEXT = "Copied";
 const COPY_FAILED_TEXT = "Could not copy; select the code and copy it by hand";
 const NOTICE_MS = 2000;
-const SWITCH_QUESTION =
-  "Start over in another library? The current code is cleared, so copy it first if you need it.";
 const PASTE_HINT = "Paste a route function, such as void autonomous() { ... }";
 
 export interface SiteToolbar {
   readonly elements: readonly HTMLElement[];
+  update(): void;
 }
 
 export function siteToolbar(site: SiteControls, notice: (text: string) => void): SiteToolbar {
@@ -23,15 +22,11 @@ export function siteToolbar(site: SiteControls, notice: (text: string) => void):
   }
   library.value = site.library;
   library.addEventListener("change", () => {
-    const chosen = LIBRARIES.find((each) => each.name === library.value)?.name;
-    if (!chosen || chosen === site.library) {
-      return;
+    const chosen = libraryNamed(library.value);
+    if (chosen && chosen !== site.library) {
+      site.switchLibrary(chosen);
     }
-    if (site.code().trim() === "" || confirm(SWITCH_QUESTION)) {
-      site.switchLibrary(chosen satisfies Library);
-    } else {
-      library.value = site.library;
-    }
+    library.value = site.library;
   });
 
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -68,7 +63,12 @@ export function siteToolbar(site: SiteControls, notice: (text: string) => void):
     { class: "small" },
   );
 
-  return { elements: [library, paste, copy] };
+  return {
+    elements: [library, paste, copy],
+    update: () => {
+      library.value = site.library;
+    },
+  };
 }
 
 function openPasteDialog(site: SiteControls): void {
@@ -87,11 +87,7 @@ function openPasteDialog(site: SiteControls): void {
       "div",
       { class: "site-dialog-card" },
       h("h2", {}, "Paste Code"),
-      h(
-        "p",
-        { class: "muted" },
-        "Routes in this code open in the editor. It stays in this browser.",
-      ),
+      h("p", { class: "muted" }, `Routes in this code open in the editor. ${site.kept}`),
       text,
       h(
         "div",
