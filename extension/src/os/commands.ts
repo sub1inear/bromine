@@ -764,5 +764,6 @@ export class Commands implements vscode.Disposable {
     }
     await this.projects.refresh();
     this.activity.succeed(`${project.name} now uses the Bromine OS kernel`);
+    await this.build(project);
   }
 }

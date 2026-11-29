@@ -98,7 +98,7 @@ export class IntelliSense implements vscode.Disposable {
     this.disposables.push(
       watcher,
       watcher.onDidCreate(configure),
-      watcher.onDidDelete(configure),
+      watcher.onDidDelete((uri) => this.deleted(uri)),
       projects.onDidChange(configure),
       vscode.extensions.onDidChange(configure),
       vscode.workspace.onDidChangeConfiguration((event) => {
@@ -195,6 +195,21 @@ export class IntelliSense implements vscode.Disposable {
     if (await exists(database(project))) {
       return;
     }
+    await this.offerBuild(project);
+  }
+
+  private async deleted(uri: vscode.Uri): Promise<void> {
+    await this.configure();
+    const project = this.projects.list.find((candidate) =>
+      samePath(database(candidate).fsPath, uri.fsPath),
+    );
+    if (this.enabled() && project) {
+      this.prompted.add(project.root.fsPath);
+      await this.offerBuild(project);
+    }
+  }
+
+  private async offerBuild(project: Project): Promise<void> {
     const choice = await vscode.window.showInformationMessage(
       `Build ${project.name} to set up code completion.`,
       BUILD,

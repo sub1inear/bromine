@@ -31,9 +31,11 @@ view.
 The Templates view searches, installs, updates and removes templates from the
 PROS and Bromine OS depots, including LemLib and EZ-Template.
 
-Each build writes `compile_commands.json`. clangd picks it up on its own, and
-the extension points the Microsoft C/C++ extension at it unless you turn
-`bromine.configureIntelliSense` off.
+Each build writes `compile_commands.json`. If the file is missing, or the
+project's kernel, templates or makefiles changed since it was written, the
+build compiles every file and writes it again from scratch. clangd picks it up
+on its own, and the extension points the Microsoft C/C++ extension at it
+unless you turn `bromine.configureIntelliSense` off.
 
 Firmware updates and battery medic are not supported. Both need VEX's
 `vexcom` tool, which Bromine does not download or run.
