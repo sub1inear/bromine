@@ -15,3 +15,4 @@ extension/out/
 # UI
 ui/node_modules/
 ui/dist/
+ui/dist-site/

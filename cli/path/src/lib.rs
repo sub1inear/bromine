@@ -9,6 +9,7 @@ pub mod dialect;
 pub mod discover;
 pub mod edit;
 pub mod export;
+pub mod files;
 pub mod host;
 pub mod import;
 pub mod model;

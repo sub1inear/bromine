@@ -10,10 +10,10 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use bromine_path::Dialect;
-use bromine_path::discover;
 use bromine_path::host::{RouteEntry, Stamp, route_entries, stamps};
 use bromine_path::model::Route;
 use bromine_path::session::find_route;
+use bromine_path::{discover, files};
 use serde::{Deserialize, Serialize};
 
 use crate::output::{LogRecord, Stream, TextOutput};
@@ -118,7 +118,7 @@ impl Project {
     fn resolve(&self, file: &Path) -> Result<PathBuf> {
         let file = self.path.join(file);
         let canonical =
-            fs::canonicalize(&file).with_context(|| format!("cannot open {}", file.display()))?;
+            files::canonical(&file).with_context(|| format!("cannot open {}", file.display()))?;
         if !canonical.starts_with(&self.root) || !discover::is_source(&canonical) {
             bail!("{} is not a source file in the project", file.display());
         }
@@ -154,7 +154,7 @@ impl ScopeHost {
         let project = project
             .map(|project| -> Result<Project> {
                 let path = std::path::absolute(project)?;
-                let root = fs::canonicalize(&path)
+                let root = files::canonical(&path)
                     .with_context(|| format!("cannot open project {}", path.display()))?;
                 Ok(Project {
                     path,

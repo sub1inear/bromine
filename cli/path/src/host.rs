@@ -16,6 +16,7 @@ use crate::dialect::{self, DIALECTS, Dialect};
 use crate::discover::{self, Listing};
 use crate::edit::{self, Edit};
 use crate::export::{self, Exported, Output};
+use crate::files;
 use crate::model::Route;
 use crate::session::find_route;
 
@@ -188,7 +189,7 @@ pub fn stamps(project: &Path) -> Vec<Stamp> {
 impl PathHost {
     pub fn new(project: &Path, dialect: &'static Dialect) -> Result<Self> {
         let project = std::path::absolute(project)?;
-        let root = fs::canonicalize(&project)
+        let root = files::canonical(&project)
             .with_context(|| format!("cannot open project {}", project.display()))?;
         Ok(Self {
             project,
@@ -254,7 +255,7 @@ impl PathHost {
     fn resolve(&self, file: &Path) -> Result<PathBuf> {
         let file = self.project.join(file);
         let canonical =
-            fs::canonicalize(&file).with_context(|| format!("cannot open {}", file.display()))?;
+            files::canonical(&file).with_context(|| format!("cannot open {}", file.display()))?;
         if !canonical.starts_with(&self.root) || !discover::is_source(&canonical) {
             bail!("{} is not a source file in the project", file.display());
         }
@@ -339,7 +340,7 @@ impl PathHost {
         }
         let file = self.project.join(to);
         let canonical =
-            fs::canonicalize(&file).with_context(|| format!("cannot open {}", file.display()))?;
+            files::canonical(&file).with_context(|| format!("cannot open {}", file.display()))?;
         if !canonical.starts_with(&self.root) || !discover::is_template(&canonical) {
             bail!("{} is not a route template in the project", file.display());
         }

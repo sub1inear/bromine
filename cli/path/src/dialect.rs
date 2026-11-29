@@ -4,6 +4,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
+use std::path::Path;
+
+use bromine_project::Project;
+
 use crate::model::MotionKind;
 use crate::units::{BROMINE_UNITS, OKAPI_UNITS, PLAIN_UNITS, Units};
 
@@ -272,6 +276,8 @@ pub const EZ_TEMPLATE: Dialect = Dialect {
     wait: Some("pid_wait"),
 };
 
+const INCLUDE_DIR: &str = "include";
+
 pub const DIALECTS: &[&Dialect] = &[&BROMINE, &LEMLIB, &EZ_TEMPLATE];
 
 pub fn named(name: &str) -> Option<&'static Dialect> {
@@ -279,6 +285,16 @@ pub fn named(name: &str) -> Option<&'static Dialect> {
         .iter()
         .copied()
         .find(|dialect| dialect.name == name)
+}
+
+pub fn detect(start: &Path) -> &'static Dialect {
+    match Project::open(start) {
+        Ok(project) => for_project(
+            |name| project.template(name).is_some(),
+            |headers| project.directory().join(INCLUDE_DIR).join(headers).is_dir(),
+        ),
+        Err(_) => &BROMINE,
+    }
 }
 
 pub fn for_project(

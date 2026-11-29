@@ -14,7 +14,6 @@ use bromine_path::edit::{self, Edit};
 use bromine_path::host::{self, ExportTarget};
 use bromine_path::model::Target;
 use bromine_path::{Dialect, Item, Route, dialect, discover, export, session};
-use bromine_project::Project;
 use serde::Serialize;
 
 use crate::cli::{
@@ -23,7 +22,6 @@ use crate::cli::{
 };
 use crate::output::{Output, table};
 
-const INCLUDE_DIR: &str = "include";
 const LIST_KIND: &str = "path-list";
 const SHOW_KIND: &str = "path-show";
 const EXPORT_KIND: &str = "path-export";
@@ -51,13 +49,7 @@ pub fn route_dialect(choice: &DialectArg, start: &Path) -> &'static Dialect {
         .dialect
         .as_deref()
         .and_then(dialect::named)
-        .unwrap_or_else(|| match Project::open(start) {
-            Ok(project) => dialect::for_project(
-                |name| project.template(name).is_some(),
-                |headers| project.directory().join(INCLUDE_DIR).join(headers).is_dir(),
-            ),
-            Err(_) => &dialect::BROMINE,
-        })
+        .unwrap_or_else(|| dialect::detect(start))
 }
 
 fn serve(args: PathServeArgs) -> Result<()> {

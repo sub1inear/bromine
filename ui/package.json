@@ -5,6 +5,7 @@
   "license": "GPL-3.0-only",
   "scripts": {
     "build": "npm run check-types && npm run lint && node esbuild.mjs --production",
+    "build:site": "npm run check-types && npm run lint && node esbuild.mjs --production --site",
     "dev": "node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
     "check-types": "tsc --noEmit",
@@ -12,6 +13,7 @@
     "format": "prettier --write path scope shared fields esbuild.mjs eslint.config.mjs"
   },
   "devDependencies": {
+    "@bjorn3/browser_wasi_shim": "^0.4.2",
     "@eslint/js": "^10.0.1",
     "@vscode/codicons": "0.0.46-24",
     "esbuild": "^0.28.2",

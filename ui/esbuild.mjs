@@ -3,11 +3,26 @@ import * as esbuild from "esbuild";
 
 const production = process.argv.includes("--production");
 const watch = process.argv.includes("--watch");
+const site = process.argv.includes("--site");
 
-const DIST = "dist";
+const DIST = site ? "dist-site" : "dist";
+const WEB_MODULE =
+  process.env.BROMINE_WEB_WASM ?? "../cli/target/wasm32-wasip1/release/bromine_web.wasm";
+const WEB_DIR = "web";
+const WEB_FILE = "bromine_web.wasm";
 const APPS = [
-  { name: "path", title: "Bromine Path", icon: "milestone" },
-  { name: "scope", title: "Bromine Scope", icon: "pulse" },
+  {
+    name: "path",
+    title: "Bromine Path",
+    icon: "milestone",
+    summary: "Draw and edit autonomous routes. Changes are written into your code.",
+  },
+  {
+    name: "scope",
+    title: "Bromine Scope",
+    icon: "pulse",
+    summary: "Lay out the field, graphs and console, with your routes on the field.",
+  },
 ];
 const CODICONS = "node_modules/@vscode/codicons";
 const CODICON_FILES = [
@@ -26,7 +41,7 @@ const POLICY = [
   "style-src 'self'",
   "font-src 'self'",
   "img-src 'self' data:",
-  "script-src 'self'",
+  site ? "script-src 'self' 'wasm-unsafe-eval'" : "script-src 'self'",
   "connect-src 'self'",
 ].join("; ");
 
@@ -56,14 +71,43 @@ function page(name, title) {
 <meta http-equiv="Content-Security-Policy" content="${POLICY}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${title}</title>
-<link rel="icon" href="${ICONS}/${name}-dark.svg" type="image/svg+xml">
 <base href="../">
+<link rel="icon" href="${ICONS}/${name}-dark.svg" type="image/svg+xml">
 <link href="codicons/codicon.css" rel="stylesheet">
 <link href="shared/style.css" rel="stylesheet">
 </head>
 <body>
 <div id="root"></div>
 <script src="${name}/main.js"></script>
+</body>
+</html>
+`;
+}
+
+function landing() {
+  const cards = APPS.map(
+    ({ name, title, icon, summary }) => `<a class="site-card" href="${name}/">
+<h2><i class="codicon codicon-${icon}"></i>${title}</h2>
+<p>${summary}</p>
+</a>`,
+  ).join("\n");
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="${POLICY}">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bromine</title>
+<link rel="icon" href="${ICONS}/path-dark.svg" type="image/svg+xml">
+<link href="codicons/codicon.css" rel="stylesheet">
+<link href="shared/style.css" rel="stylesheet">
+</head>
+<body class="builtin-theme">
+<main class="site-landing">
+<h1>Bromine</h1>
+<p class="muted">Open a project folder from your computer. Files stay on your computer.</p>
+${cards}
+</main>
 </body>
 </html>
 `;
@@ -89,6 +133,16 @@ for (const { name, title, icon } of APPS) {
   }
   fs.mkdirSync(`${DIST}/${name}`, { recursive: true });
   fs.writeFileSync(`${DIST}/${name}/index.html`, page(name, title));
+}
+
+if (site) {
+  if (!fs.existsSync(WEB_MODULE)) {
+    console.error(`[ERROR] ${WEB_MODULE} is missing; build cli/web for wasm32-wasip1 first`);
+    process.exit(1);
+  }
+  fs.mkdirSync(`${DIST}/${WEB_DIR}`, { recursive: true });
+  fs.copyFileSync(WEB_MODULE, `${DIST}/${WEB_DIR}/${WEB_FILE}`);
+  fs.writeFileSync(`${DIST}/index.html`, landing());
 }
 
 const context = await esbuild.context({
