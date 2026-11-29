@@ -37,8 +37,13 @@ const LINKED_EXTENSION: &str = "linked";
 const MAX_ATTEMPTS: u32 = 64;
 const INDENT: &[u8] = b"    ";
 const FILE_KEY: &str = "file";
+const DIRECTORY_KEY: &str = "directory";
+const ARGUMENTS_KEY: &str = "arguments";
+const INPUT_FILES: [&str; 2] = ["Makefile", bromine_project::project::FILE_NAME];
+const MAKEFILE_EXTENSION: &str = "mk";
 const COMPILE_FLAG: &str = "-c";
 const ISYSTEM_FLAG: &str = "-isystem";
+const TARGET_START: usize = 2;
 const TARGET_FLAGS: [&str; 2] = ["-target", "armv7ar-none-none-eabi"];
 const WINDOWS_FLAGS: [&str; 3] = [
     "-fno-ms-extensions",
@@ -414,16 +419,96 @@ pub enum Destination {
     Stdout,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Merge {
+    Keep,
+    Replace,
+}
+
+pub fn current(database: &Path, directory: &Path) -> bool {
+    let Ok(written) = modified(database) else {
+        return false;
+    };
+    let changed = build_inputs(directory)
+        .iter()
+        .any(|input| modified(input).is_ok_and(|time| time > written));
+    !changed
+        && existing(database)
+            .is_ok_and(|entries| !entries.is_empty() && entries.iter().all(written_by_bromine))
+}
+
+pub fn mark_out_of_date(database: &Path) -> Result<()> {
+    OpenOptions::new()
+        .write(true)
+        .open(database)
+        .and_then(|file| file.set_modified(UNIX_EPOCH))
+        .with_context(|| format!("could not mark {} out of date", database.display()))
+}
+
+fn modified(path: &Path) -> io::Result<SystemTime> {
+    fs::metadata(path)?.modified()
+}
+
+fn build_inputs(directory: &Path) -> Vec<PathBuf> {
+    let makefiles = fs::read_dir(directory)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == MAKEFILE_EXTENSION)
+        });
+    INPUT_FILES
+        .iter()
+        .map(|name| directory.join(name))
+        .chain(makefiles)
+        .collect()
+}
+
+fn written_by_bromine(entry: &Value) -> bool {
+    let Some(arguments) = entry.get(ARGUMENTS_KEY).and_then(Value::as_array) else {
+        return false;
+    };
+    let arguments: Vec<&str> = arguments.iter().filter_map(Value::as_str).collect();
+    let compiler = arguments.first().is_some_and(|compiler| {
+        Language::ALL
+            .iter()
+            .any(|language| language.clang() == *compiler)
+    });
+    let target = arguments.get(1) == Some(&COMPILE_FLAG)
+        && arguments.get(TARGET_START..TARGET_START + TARGET_FLAGS.len())
+            == Some(&TARGET_FLAGS[..]);
+    let sysroot = arguments
+        .iter()
+        .filter_map(|argument| argument.strip_prefix(ISYSTEM_FLAG))
+        .all(|include| Path::new(include).exists());
+    compiler && target && sysroot
+}
+
+fn source_exists(entry: &Value) -> bool {
+    let directory = entry
+        .get(DIRECTORY_KEY)
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    entry
+        .get(FILE_KEY)
+        .and_then(Value::as_str)
+        .is_some_and(|file| Path::new(directory).join(file).exists())
+}
+
 pub fn write(
     destination: &Destination,
     compilations: &[Compilation],
     sysroots: &BTreeMap<Language, Vec<String>>,
+    merge: Merge,
 ) -> Result<()> {
     let platform: &[&str] = if cfg!(windows) { &WINDOWS_FLAGS } else { &[] };
     let new: BTreeSet<&str> = compilations.iter().map(|c| c.file.as_str()).collect();
-    let mut entries: Vec<Value> = match destination {
-        Destination::Project(path) => existing(path)?
+    let mut entries: Vec<Value> = match (destination, merge) {
+        (Destination::Project(path), Merge::Keep) => existing(path)?
             .into_iter()
+            .filter(|entry| written_by_bromine(entry) && source_exists(entry))
             .filter(|entry| {
                 entry
                     .get(FILE_KEY)
@@ -431,7 +516,7 @@ pub fn write(
                     .is_none_or(|file| !new.contains(file))
             })
             .collect(),
-        Destination::File(_) | Destination::Stdout => Vec::new(),
+        _ => Vec::new(),
     };
     for compilation in compilations {
         let includes = sysroots

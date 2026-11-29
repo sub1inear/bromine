@@ -18,7 +18,7 @@ use anyhow::{Context, Result, bail};
 use serde::Serialize;
 
 use crate::compile_commands::{
-    self, Capture, Compilation, Destination, LINK_COMMAND, Language, WRAPPER_COMMAND,
+    self, Capture, Compilation, Destination, LINK_COMMAND, Language, Merge, WRAPPER_COMMAND,
 };
 use crate::executables::{self, PATH_VARIABLE};
 use crate::locations::Locations;
@@ -35,6 +35,7 @@ const SANDBOX_PREFIX: &str = "bromine-sandbox-";
 const STDOUT: &str = "stdout";
 const STDERR: &str = "stderr";
 const DRY_RUN_FLAG: &str = "--dry-run";
+const ALWAYS_MAKE_FLAG: &str = "--always-make";
 const OUTPUT_FLAG: &str = " -o ";
 const LINKER_OUTPUT_FLAG: &str = ",-o,";
 const QUOTE_CHARACTERS: [char; 3] = ['"', '\'', ','];
@@ -89,9 +90,26 @@ pub fn build(directory: &Path, build: Build, out: &Output) -> Result<Outcome> {
         .sandbox
         .then(|| Scratch::new(SANDBOX_PREFIX))
         .transpose()?;
+    let destination = build
+        .database
+        .unwrap_or_else(|| Destination::Project(directory.join(compile_commands::FILE_NAME)));
+    let refresh = match &destination {
+        Destination::Project(path) => !compile_commands::current(path, directory),
+        Destination::File(_) | Destination::Stdout => false,
+    };
+    if refresh {
+        out.debug(&format!(
+            "{} is missing or out of date; building every file",
+            compile_commands::FILE_NAME
+        ));
+    }
     let prepare = |flags: &[&str]| -> Result<Command> {
         let mut command = command()?;
-        command.current_dir(directory).args(flags).args(&build.args);
+        command.current_dir(directory).args(flags);
+        if refresh {
+            command.arg(ALWAYS_MAKE_FLAG);
+        }
+        command.args(&build.args);
         if let Some(sandbox) = &sandbox {
             command.arg(format!(
                 "{BINDIR_VARIABLE}={}",
@@ -112,9 +130,10 @@ pub fn build(directory: &Path, build: Build, out: &Output) -> Result<Outcome> {
     let status = execute(prepare(&[])?, build.echo, out, watch)?;
 
     let compilations = capture.compilations()?;
-    let destination = build
-        .database
-        .unwrap_or_else(|| Destination::Project(directory.join(compile_commands::FILE_NAME)));
+    let merge = match refresh && status.success() {
+        true => Merge::Replace,
+        false => Merge::Keep,
+    };
     let written = match compilations.is_empty() {
         true => None,
         false => {
@@ -122,11 +141,15 @@ pub fn build(directory: &Path, build: Build, out: &Output) -> Result<Outcome> {
             for language in Compilation::languages(&compilations) {
                 sysroots.insert(language, sysroot(directory, language)?);
             }
-            compile_commands::write(&destination, &compilations, &sysroots)?;
+            compile_commands::write(&destination, &compilations, &sysroots, merge)?;
             match &destination {
-                Destination::Project(path) | Destination::File(path) => {
+                Destination::Project(path) => {
+                    if refresh && !status.success() {
+                        compile_commands::mark_out_of_date(path)?;
+                    }
                     Some(path.display().to_string())
                 }
+                Destination::File(path) => Some(path.display().to_string()),
                 Destination::Stdout => None,
             }
         }
