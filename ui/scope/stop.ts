@@ -7,13 +7,14 @@ const KEY_REASONS: Readonly<Record<string, StopReason>> = {
   " ": "space",
 };
 
-export type StopListener = (reason: StopReason) => void;
+export type StopListener = (reason: StopReason, sent: boolean) => void;
 
 export function installStopControls(host: HostBridge, stopped: StopListener): HTMLButtonElement {
   const stop = (reason: StopReason): void => {
     const message: FromScope = { type: "stop", reason };
+    const sent = host.status === "open";
     host.send(message);
-    stopped(reason);
+    stopped(reason, sent);
   };
   window.addEventListener(
     "keydown",

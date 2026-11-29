@@ -16,6 +16,7 @@ const LIVE_TEXT = "Cursor: live";
 const DISCONNECTED_TEXT = "Disconnected from bromine ui";
 const NO_SOURCE_TEXT = "No source";
 const STOP_SHOWN_MS = 2000;
+const STOP_NOT_SENT_TEXT = "Stop not sent: not connected to bromine ui";
 const STOP_TEXT: Readonly<Record<StopReason, string>> = {
   button: "Stop sent",
   escape: "Stop sent (Escape)",
@@ -104,8 +105,9 @@ const cursorText = h("span", { class: "muted" }, LIVE_TEXT);
 const problem = h("span", { class: "error" });
 const stopText = h("span", { class: "muted" });
 let stopTimer: ReturnType<typeof setTimeout> | undefined;
-const stopButton = installStopControls(host, (reason) => {
-  stopText.textContent = STOP_TEXT[reason];
+const stopButton = installStopControls(host, (reason, sent) => {
+  stopText.textContent = sent ? STOP_TEXT[reason] : STOP_NOT_SENT_TEXT;
+  stopText.className = sent ? "muted" : "error";
   clearTimeout(stopTimer);
   stopTimer = setTimeout(() => {
     stopText.textContent = "";
