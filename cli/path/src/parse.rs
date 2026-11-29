@@ -39,7 +39,15 @@ const POSE_TYPE: &str = "Pose";
 const TRUE: &str = "true";
 const FALSE: &str = "false";
 const HEX_PREFIX: &str = "0x";
-const FLOAT_SUFFIXES: [char; 2] = ['f', 'F'];
+const BINARY_PREFIX: &str = "0b";
+const OCTAL_PREFIX: char = '0';
+const HEX_RADIX: u32 = 16;
+const BINARY_RADIX: u32 = 2;
+const OCTAL_RADIX: u32 = 8;
+const DECIMAL_RADIX: u32 = 10;
+const INTEGER_SUFFIXES: [char; 3] = ['u', 'l', 'z'];
+const FLOAT_SUFFIX: char = 'f';
+const FLOAT_MARKERS: [char; 2] = ['.', 'e'];
 const DIGIT_SEPARATOR: char = '\'';
 const NEWLINE: char = '\n';
 
@@ -496,17 +504,33 @@ impl Reader<'_> {
     }
 
     fn number(&self, node: Node) -> Option<f64> {
-        let text = self.text(node);
-        let text = if text.starts_with(HEX_PREFIX) {
-            text
-        } else {
-            text.trim_end_matches(FLOAT_SUFFIXES)
-        };
-        let digits: String = text
+        let text: String = self
+            .text(node)
             .chars()
             .filter(|character| *character != DIGIT_SEPARATOR)
-            .collect();
-        digits.parse().ok()
+            .collect::<String>()
+            .to_ascii_lowercase();
+        let integer = |digits: &str, radix: u32| {
+            u64::from_str_radix(digits.trim_end_matches(INTEGER_SUFFIXES), radix)
+                .ok()
+                .map(|value| value as f64)
+        };
+        if let Some(digits) = text.strip_prefix(HEX_PREFIX) {
+            return integer(digits, HEX_RADIX);
+        }
+        if let Some(digits) = text.strip_prefix(BINARY_PREFIX) {
+            return integer(digits, BINARY_RADIX);
+        }
+        if text.contains(FLOAT_MARKERS) {
+            return text.trim_end_matches(FLOAT_SUFFIX).parse().ok();
+        }
+        if let Some(digits) = text
+            .strip_prefix(OCTAL_PREFIX)
+            .filter(|rest| !rest.is_empty())
+        {
+            return integer(digits, OCTAL_RADIX);
+        }
+        integer(&text, DECIMAL_RADIX)
     }
 
     fn literal(&self, node: Node) -> Option<(f64, Option<String>)> {
