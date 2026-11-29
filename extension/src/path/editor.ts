@@ -17,6 +17,9 @@ const LINE_PATTERN = /\r?\n/;
 const CRLF = "\r\n";
 const LF = "\n";
 const LEADING_WHITESPACE = /^\s*/;
+const FILES_SECTION = "files";
+const AUTO_SAVE = "autoSave";
+const SAVE_ON_FOCUS_CHANGE = "onFocusChange";
 
 function isFromPath(value: unknown): value is FromPath {
   return (
@@ -43,6 +46,7 @@ export class PathEditor implements vscode.Disposable {
   private timer: NodeJS.Timeout | undefined;
   private queue: Promise<void> = Promise.resolve();
   private lastEditor: vscode.TextEditor | undefined = vscode.window.activeTextEditor;
+  private readonly edited = new Map<string, vscode.Uri>();
   private readonly subscriptions: vscode.Disposable[] = [];
 
   constructor(
@@ -99,7 +103,11 @@ export class PathEditor implements vscode.Disposable {
         this.receive(value);
       }
     });
+    panel.onDidDeactivate(() => {
+      void this.saveOnFocusChange();
+    });
     panel.onDidDispose(() => {
+      void this.saveOnFocusChange();
       received.dispose();
       if (this.panel === panel) {
         this.panel = undefined;
@@ -214,6 +222,26 @@ export class PathEditor implements vscode.Disposable {
     if (!(await vscode.workspace.applyEdit(workspaceEdit))) {
       throw new Error("the edit could not be applied");
     }
+    this.edited.set(document.uri.toString(), document.uri);
+  }
+
+  private async saveOnFocusChange(): Promise<void> {
+    const uris = [...this.edited.values()];
+    this.edited.clear();
+    const saves = uris
+      .filter(
+        (uri) =>
+          vscode.workspace.getConfiguration(FILES_SECTION, uri).get<string>(AUTO_SAVE) ===
+          SAVE_ON_FOCUS_CHANGE,
+      )
+      .map((uri) =>
+        vscode.workspace.textDocuments.find(
+          (document) => document.uri.toString() === uri.toString() && document.isDirty,
+        ),
+      )
+      .filter((document) => document !== undefined)
+      .map((document) => document.save());
+    await Promise.all(saves);
   }
 
   private async apply(edit: Edit): Promise<void> {

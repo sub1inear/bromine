@@ -85,9 +85,11 @@ export class UiPanel implements vscode.Disposable {
   private readonly pending: ToUi[] = [];
   private readonly received = new vscode.EventEmitter<unknown>();
   private readonly disposed = new vscode.EventEmitter<void>();
+  private readonly deactivated = new vscode.EventEmitter<void>();
   private readonly subscriptions: vscode.Disposable[] = [];
   readonly onMessage = this.received.event;
   readonly onDidDispose = this.disposed.event;
+  readonly onDidDeactivate = this.deactivated.event;
 
   private constructor(
     readonly app: UiApp,
@@ -97,6 +99,11 @@ export class UiPanel implements vscode.Disposable {
     this.subscriptions.push(
       panel.webview.onDidReceiveMessage((message: unknown) => {
         this.receive(message);
+      }),
+      panel.onDidChangeViewState(({ webviewPanel }) => {
+        if (!webviewPanel.active) {
+          this.deactivated.fire();
+        }
       }),
       panel.onDidDispose(() => {
         this.dispose();
@@ -148,6 +155,7 @@ export class UiPanel implements vscode.Disposable {
     }
     this.received.dispose();
     this.disposed.dispose();
+    this.deactivated.dispose();
   }
 
   private receive(message: unknown): void {
