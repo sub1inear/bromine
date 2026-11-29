@@ -92,7 +92,7 @@ export function activate(context: vscode.ExtensionContext, services: PathService
     server,
     services.log,
   );
-  const editor = new PathEditor(context.extensionUri, server, index);
+  const editor = new PathEditor(context, server, index);
   context.subscriptions.push(
     server,
     index,

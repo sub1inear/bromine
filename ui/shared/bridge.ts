@@ -1,4 +1,4 @@
-import type { FromUi, ToUi, UiApp } from "./envelope";
+import { type FromUi, STATE_ELEMENT_ID, type ToUi, type UiApp, type UiState } from "./envelope";
 
 export type BridgeStatus = "connecting" | "open" | "closed";
 
@@ -16,15 +16,12 @@ export interface HostBridge {
 
 interface VsCodeApi {
   postMessage(message: FromUi): void;
-  getState(): unknown;
-  setState(state: unknown): void;
 }
 
 declare const acquireVsCodeApi: (() => VsCodeApi) | undefined;
 
 const SOCKET_PATH = "socket/";
 const SECURE_PROTOCOL = "https:";
-const STORAGE_PREFIX = "bromine.";
 
 class Listeners<T> {
   private readonly listeners = new Set<Listener<T>>();
@@ -47,26 +44,29 @@ function isToUi(value: unknown): value is ToUi {
   return typeof value === "object" && value !== null && "kind" in value && value.kind === "message";
 }
 
-function stateRecord(state: unknown): Record<string, unknown> {
-  return typeof state === "object" && state !== null ? (state as Record<string, unknown>) : {};
+function embeddedState(): Record<string, unknown> {
+  const text = document.getElementById(STATE_ELEMENT_ID)?.textContent;
+  if (!text) {
+    return {};
+  }
+  try {
+    const state: unknown = JSON.parse(text);
+    return typeof state === "object" && state !== null && !Array.isArray(state)
+      ? { ...(state as UiState) }
+      : {};
+  } catch {
+    return {};
+  }
 }
 
-class VsCodeBridge implements HostBridge {
-  readonly status: BridgeStatus = "open";
-  private readonly messages = new Listeners<unknown>();
-  private readonly statuses = new Listeners<BridgeStatus>();
-
-  constructor(private readonly api: VsCodeApi) {
-    window.addEventListener("message", (event: MessageEvent<unknown>) => {
-      if (isToUi(event.data)) {
-        this.messages.emit(event.data.message);
-      }
-    });
-    api.postMessage({ kind: "ready" });
-  }
+abstract class Bridge implements HostBridge {
+  abstract readonly status: BridgeStatus;
+  protected readonly messages = new Listeners<unknown>();
+  protected readonly statuses = new Listeners<BridgeStatus>();
+  private readonly state = embeddedState();
 
   send(message: unknown): void {
-    this.api.postMessage({ kind: "message", message });
+    this.post({ kind: "message", message });
   }
 
   onMessage(listener: Listener<unknown>): Unsubscribe {
@@ -78,22 +78,42 @@ class VsCodeBridge implements HostBridge {
   }
 
   loadState(key: string): unknown {
-    return stateRecord(this.api.getState())[key];
+    return this.state[key];
   }
 
   saveState(key: string, value: unknown): void {
-    this.api.setState({ ...stateRecord(this.api.getState()), [key]: value });
+    this.state[key] = value;
+    this.post({ kind: "state", key, value });
+  }
+
+  protected abstract post(envelope: FromUi): void;
+}
+
+class VsCodeBridge extends Bridge {
+  readonly status: BridgeStatus = "open";
+
+  constructor(private readonly api: VsCodeApi) {
+    super();
+    window.addEventListener("message", (event: MessageEvent<unknown>) => {
+      if (isToUi(event.data)) {
+        this.messages.emit(event.data.message);
+      }
+    });
+    api.postMessage({ kind: "ready" });
+  }
+
+  protected post(envelope: FromUi): void {
+    this.api.postMessage(envelope);
   }
 }
 
-class SocketBridge implements HostBridge {
+class SocketBridge extends Bridge {
   status: BridgeStatus = "connecting";
   private readonly socket: WebSocket;
   private readonly pending: string[] = [];
-  private readonly messages = new Listeners<unknown>();
-  private readonly statuses = new Listeners<BridgeStatus>();
 
   constructor(url: URL) {
+    super();
     this.socket = new WebSocket(url);
     this.socket.addEventListener("open", () => {
       for (const text of this.pending.splice(0)) {
@@ -106,36 +126,23 @@ class SocketBridge implements HostBridge {
       this.setStatus("closed");
     });
     this.socket.addEventListener("message", (event: MessageEvent<unknown>) => {
-      if (typeof event.data === "string") {
-        this.messages.emit(JSON.parse(event.data));
+      if (typeof event.data !== "string") {
+        return;
+      }
+      const envelope: unknown = JSON.parse(event.data);
+      if (isToUi(envelope)) {
+        this.messages.emit(envelope.message);
       }
     });
   }
 
-  send(message: unknown): void {
-    const text = JSON.stringify(message);
+  protected post(envelope: FromUi): void {
+    const text = JSON.stringify(envelope);
     if (this.status === "open") {
       this.socket.send(text);
     } else if (this.status === "connecting") {
       this.pending.push(text);
     }
-  }
-
-  onMessage(listener: Listener<unknown>): Unsubscribe {
-    return this.messages.add(listener);
-  }
-
-  onStatus(listener: Listener<BridgeStatus>): Unsubscribe {
-    return this.statuses.add(listener);
-  }
-
-  loadState(key: string): unknown {
-    const text = localStorage.getItem(`${STORAGE_PREFIX}${key}`);
-    return text === null ? undefined : JSON.parse(text);
-  }
-
-  saveState(key: string, value: unknown): void {
-    localStorage.setItem(`${STORAGE_PREFIX}${key}`, JSON.stringify(value));
   }
 
   private setStatus(status: BridgeStatus): void {

@@ -46,7 +46,7 @@ export class PathEditor implements vscode.Disposable {
   private readonly subscriptions: vscode.Disposable[] = [];
 
   constructor(
-    private readonly extension: vscode.Uri,
+    private readonly context: vscode.ExtensionContext,
     private readonly server: PathServer,
     private readonly index: RouteIndex,
   ) {
@@ -86,7 +86,7 @@ export class PathEditor implements vscode.Disposable {
   }
 
   private attach(): void {
-    const panel = UiPanel.show(this.extension, "path");
+    const panel = UiPanel.show(this.context, "path");
     if (panel === this.panel) {
       return;
     }

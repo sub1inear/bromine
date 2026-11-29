@@ -52,7 +52,7 @@ impl Level {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Output {
     mode: Mode,
     threshold: Level,

@@ -16,6 +16,7 @@ use crate::locations::Locations;
 use crate::output::Output;
 use crate::ui_bundle;
 use crate::ui_server::UiServer;
+use crate::ui_state::UiStateStore;
 
 const UI_KIND: &str = "ui";
 
@@ -32,16 +33,18 @@ pub fn ui(args: UiArgs, out: &Output) -> Result<()> {
     if !project.exists() {
         bail!("cannot open project {}", project.display());
     }
+    let locations = Locations::new()?;
     let root = match args.ui_dir {
         Some(directory) => Some(directory),
-        None if ui_bundle::is_pinned() => Some(ui_bundle::ensure(&Locations::new()?, out)?),
+        None if ui_bundle::is_pinned() => Some(ui_bundle::ensure(&locations, out)?),
         None => {
             out.warn("this build has no pinned UI bundle; pass --ui-dir to serve a local build");
             None
         }
     };
     let dialect = path::route_dialect(&args.dialect, &project);
-    let server = UiServer::bind(root, project.clone(), dialect)?;
+    let state = UiStateStore::new(&locations.ui_state(), &project);
+    let server = UiServer::bind(root, project.clone(), dialect, state, out.clone())?;
     let app = app_name(args.app);
     let serving = Serving {
         app,

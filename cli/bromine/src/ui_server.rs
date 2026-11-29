@@ -15,7 +15,11 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use bromine_path::Dialect;
 use bromine_path::host::PathHost;
+use serde::Deserialize;
+use serde_json::Value;
 
+use crate::output::Output;
+use crate::ui_state::UiStateStore;
 use crate::websocket::{self, Relay};
 
 const TOKEN_BYTES: usize = 32;
@@ -25,6 +29,10 @@ const INDEX: &str = "index.html";
 const SCHEME: &str = "http://";
 const SOCKET_PREFIX: &str = "socket/";
 const PATH_APP: &str = "path";
+const SCOPE_APP: &str = "scope";
+const APPS: [&str; 2] = [PATH_APP, SCOPE_APP];
+const HEAD_END: &str = "</head>";
+const STATE_ELEMENT_ID: &str = "bromine-state";
 const WEBSOCKET: &str = "websocket";
 const UPGRADE: &str = "upgrade";
 
@@ -71,24 +79,62 @@ pub struct UiServer {
     root: Option<PathBuf>,
     project: PathBuf,
     dialect: &'static Dialect,
+    state: UiStateStore,
+    out: Output,
 }
 
 enum Outcome {
     Reply(Response),
-    Upgrade { app: String, key: String },
+    Upgrade { app: &'static str, key: String },
 }
 
-impl Relay for PathHost {
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum FromUi {
+    Ready,
+    Message { message: Value },
+    State { key: String, value: Value },
+}
+
+struct AppRelay<'a> {
+    app: &'static str,
+    path: Option<PathHost>,
+    state: &'a UiStateStore,
+    out: &'a Output,
+}
+
+fn wrap(messages: Vec<String>) -> Vec<String> {
+    messages
+        .into_iter()
+        .map(|message| format!("{{\"kind\":\"message\",\"message\":{message}}}"))
+        .collect()
+}
+
+impl Relay for AppRelay<'_> {
     fn start(&mut self) -> Vec<String> {
-        PathHost::start(self)
+        wrap(self.path.as_mut().map(PathHost::start).unwrap_or_default())
     }
 
     fn receive(&mut self, text: &str) -> Vec<String> {
-        PathHost::receive(self, text)
+        match serde_json::from_str::<FromUi>(text) {
+            Ok(FromUi::Message { message }) => wrap(
+                self.path
+                    .as_mut()
+                    .map(|path| path.receive(&message.to_string()))
+                    .unwrap_or_default(),
+            ),
+            Ok(FromUi::State { key, value }) => {
+                if let Err(error) = self.state.save(self.app, &key, value) {
+                    self.out.warn(&format!("{error:#}"));
+                }
+                Vec::new()
+            }
+            Ok(FromUi::Ready) | Err(_) => Vec::new(),
+        }
     }
 
     fn poll(&mut self) -> Vec<String> {
-        PathHost::poll(self)
+        wrap(self.path.as_mut().map(PathHost::poll).unwrap_or_default())
     }
 }
 
@@ -121,6 +167,8 @@ impl UiServer {
         root: Option<PathBuf>,
         project: PathBuf,
         dialect: &'static Dialect,
+        state: UiStateStore,
+        out: Output,
     ) -> Result<Self> {
         let root = root
             .map(|root| {
@@ -138,6 +186,8 @@ impl UiServer {
             root,
             project,
             dialect,
+            state,
+            out,
         })
     }
 
@@ -174,7 +224,7 @@ impl UiServer {
             Outcome::Reply(response) => {
                 let _ = write_response(&mut stream, &response);
             }
-            Outcome::Upgrade { app, key } => self.relay(stream, &app, &key),
+            Outcome::Upgrade { app, key } => self.relay(stream, app, &key),
         }
     }
 
@@ -202,31 +252,36 @@ impl UiServer {
             return reply(METHOD_NOT_ALLOWED);
         }
         if let Some(app) = rest.strip_prefix(SOCKET_PREFIX) {
-            if app != PATH_APP {
+            let Some(app) = known_app(app) else {
                 return reply(NOT_FOUND);
-            }
+            };
             if given_origin.is_none() {
                 return reply(FORBIDDEN);
             }
             return match upgrade_key(&request) {
-                Some(key) => Outcome::Upgrade {
-                    app: app.to_owned(),
-                    key,
-                },
+                Some(key) => Outcome::Upgrade { app, key },
                 None => reply(BAD_REQUEST),
             };
         }
         Outcome::Reply(self.file(rest))
     }
 
-    fn relay(&self, mut stream: TcpStream, app: &str, key: &str) {
-        let host = match app {
-            PATH_APP => PathHost::new(&self.project, self.dialect),
-            _ => return,
+    fn relay(&self, mut stream: TcpStream, app: &'static str, key: &str) {
+        let path = match app {
+            PATH_APP => match PathHost::new(&self.project, self.dialect) {
+                Ok(host) => Some(host),
+                Err(_) => {
+                    let _ = write_response(&mut stream, &Response::empty(NOT_FOUND));
+                    return;
+                }
+            },
+            _ => None,
         };
-        let Ok(mut host) = host else {
-            let _ = write_response(&mut stream, &Response::empty(NOT_FOUND));
-            return;
+        let mut relay = AppRelay {
+            app,
+            path,
+            state: &self.state,
+            out: &self.out,
         };
         let accept = websocket::accept_key(key);
         let head = format!(
@@ -238,7 +293,7 @@ impl UiServer {
         if stream.write_all(head.as_bytes()).is_err() {
             return;
         }
-        let _ = websocket::run(stream, &mut host);
+        let _ = websocket::run(stream, &mut relay);
     }
 
     fn strip_token<'a>(&self, target: &'a str) -> Option<&'a str> {
@@ -265,11 +320,41 @@ impl UiServer {
                 status: OK,
                 content_type: content_type(&path.to_string_lossy()),
                 policy: None,
-                body,
+                body: match self.page_app(root, &path) {
+                    Some(app) => self.with_state(body, app),
+                    None => body,
+                },
             },
             Err(_) => Response::empty(NOT_FOUND),
         }
     }
+
+    fn page_app(&self, root: &Path, path: &Path) -> Option<&'static str> {
+        let relative = path.strip_prefix(root).ok()?;
+        let mut parts = relative.iter();
+        let app = known_app(parts.next()?.to_str()?)?;
+        let is_index = parts.next()? == INDEX && parts.next().is_none();
+        is_index.then_some(app)
+    }
+
+    fn with_state(&self, body: Vec<u8>, app: &str) -> Vec<u8> {
+        let page = match String::from_utf8(body) {
+            Ok(page) => page,
+            Err(error) => return error.into_bytes(),
+        };
+        let state = self.state.load(app).to_string().replace('<', "\\u003c");
+        let element = format!(
+            "<script id=\"{STATE_ELEMENT_ID}\" type=\"application/json\">{state}</script>\n"
+        );
+        match page.find(HEAD_END) {
+            Some(at) => format!("{}{element}{}", &page[..at], &page[at..]).into_bytes(),
+            None => page.into_bytes(),
+        }
+    }
+}
+
+fn known_app(name: &str) -> Option<&'static str> {
+    APPS.into_iter().find(|app| *app == name)
 }
 
 fn new_token() -> Result<String> {

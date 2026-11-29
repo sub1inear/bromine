@@ -1,6 +1,12 @@
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
-import type { FromUi, ToUi, UiApp } from "../../../ui/shared/envelope";
+import {
+  type FromUi,
+  STATE_ELEMENT_ID,
+  type ToUi,
+  type UiApp,
+  type UiState,
+} from "../../../ui/shared/envelope";
 
 const DIST = "dist";
 const UI = "ui";
@@ -10,6 +16,9 @@ const SHARED = "shared";
 const STYLE = "style.css";
 const SCRIPT = "main.js";
 const NONCE_BYTES = 16;
+const STATE_KEY_PREFIX = "bromine.ui.";
+const SCRIPT_OPEN = /</g;
+const ESCAPED_OPEN = "\\u003c";
 
 const TITLES: Readonly<Record<UiApp, string>> = {
   path: "Bromine Path",
@@ -27,7 +36,21 @@ function isFromUi(value: unknown): value is FromUi {
   return typeof value === "object" && value !== null && "kind" in value;
 }
 
-function uiHtml(webview: vscode.Webview, extension: vscode.Uri, app: UiApp): string {
+function stateKey(app: UiApp): string {
+  return `${STATE_KEY_PREFIX}${app}`;
+}
+
+function storedState(context: vscode.ExtensionContext, app: UiApp): UiState {
+  return context.workspaceState.get<UiState>(stateKey(app)) ?? {};
+}
+
+function uiHtml(
+  webview: vscode.Webview,
+  extension: vscode.Uri,
+  app: UiApp,
+  state: UiState,
+): string {
+  const stateJson = JSON.stringify(state).replace(SCRIPT_OPEN, ESCAPED_OPEN);
   const asset = (...parts: string[]): string =>
     webview.asWebviewUri(vscode.Uri.joinPath(extension, DIST, UI, ...parts)).toString();
   const nonce = randomBytes(NONCE_BYTES).toString("base64");
@@ -48,6 +71,7 @@ function uiHtml(webview: vscode.Webview, extension: vscode.Uri, app: UiApp): str
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link href="${asset(CODICONS, CODICON_CSS)}" rel="stylesheet">
 <link href="${asset(SHARED, STYLE)}" rel="stylesheet">
+<script id="${STATE_ELEMENT_ID}" type="application/json">${stateJson}</script>
 </head>
 <body>
 <div id="root"></div>
@@ -68,6 +92,7 @@ export class UiPanel implements vscode.Disposable {
   private constructor(
     readonly app: UiApp,
     private readonly panel: vscode.WebviewPanel,
+    private readonly context: vscode.ExtensionContext,
   ) {
     this.subscriptions.push(
       panel.webview.onDidReceiveMessage((message: unknown) => {
@@ -79,7 +104,8 @@ export class UiPanel implements vscode.Disposable {
     );
   }
 
-  static show(extension: vscode.Uri, app: UiApp): UiPanel {
+  static show(context: vscode.ExtensionContext, app: UiApp): UiPanel {
+    const extension = context.extensionUri;
     const existing = open.get(app);
     if (existing) {
       existing.panel.reveal();
@@ -95,8 +121,8 @@ export class UiPanel implements vscode.Disposable {
         localResourceRoots: [vscode.Uri.joinPath(extension, DIST, UI)],
       },
     );
-    panel.webview.html = uiHtml(panel.webview, extension, app);
-    const created = new UiPanel(app, panel);
+    panel.webview.html = uiHtml(panel.webview, extension, app, storedState(context, app));
+    const created = new UiPanel(app, panel, context);
     open.set(app, created);
     return created;
   }
@@ -133,6 +159,11 @@ export class UiPanel implements vscode.Disposable {
       for (const envelope of this.pending.splice(0)) {
         void this.panel.webview.postMessage(envelope);
       }
+      return;
+    }
+    if (message.kind === "state") {
+      const state = { ...storedState(this.context, this.app), [message.key]: message.value };
+      void this.context.workspaceState.update(stateKey(this.app), state);
       return;
     }
     this.received.fire(message.message);
