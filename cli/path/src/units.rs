@@ -18,38 +18,73 @@ const DEGREES_PER_REVOLUTION: f64 = 360.0;
 const LITERAL_DECIMALS: usize = 3;
 const NEGATIVE_ZERO: &str = "-0";
 const ZERO: &str = "0";
-pub const DEFAULT_LENGTH_UNIT: &str = "in";
-pub const DEFAULT_ANGLE_UNIT: &str = "deg";
+const SUFFIX_PREFIX: char = '_';
+pub const PLAIN: &str = "";
 
-const LENGTH_UNITS: &[(&str, f64)] = &[
-    ("in", 1.0),
-    ("ft", INCHES_PER_FOOT),
-    ("tiles", INCHES_PER_TILE),
-    ("m", INCHES_PER_METER),
-    ("cm", INCHES_PER_CENTIMETER),
-    ("mm", INCHES_PER_MILLIMETER),
-];
+#[derive(Debug, Clone, Copy)]
+pub struct Units {
+    pub lengths: &'static [(&'static str, f64)],
+    pub angles: &'static [(&'static str, f64)],
+    pub plain: bool,
+    pub length: &'static str,
+    pub angle: &'static str,
+}
 
-const ANGLE_UNITS: &[(&str, f64)] = &[
-    ("deg", 1.0),
-    ("rad", DEGREES_PER_RADIAN),
-    ("rev", DEGREES_PER_REVOLUTION),
-];
+pub const BROMINE_UNITS: Units = Units {
+    lengths: &[
+        ("in", 1.0),
+        ("ft", INCHES_PER_FOOT),
+        ("tiles", INCHES_PER_TILE),
+        ("m", INCHES_PER_METER),
+        ("cm", INCHES_PER_CENTIMETER),
+        ("mm", INCHES_PER_MILLIMETER),
+    ],
+    angles: &[
+        ("deg", 1.0),
+        ("rad", DEGREES_PER_RADIAN),
+        ("rev", DEGREES_PER_REVOLUTION),
+    ],
+    plain: false,
+    length: "in",
+    angle: "deg",
+};
 
-fn lookup(units: &'static [(&'static str, f64)], suffix: &str) -> Option<(&'static str, f64)> {
-    let name = suffix.strip_prefix('_')?;
+pub const OKAPI_UNITS: Units = Units {
+    lengths: &[
+        ("in", 1.0),
+        ("ft", INCHES_PER_FOOT),
+        ("tile", INCHES_PER_TILE),
+        ("m", INCHES_PER_METER),
+        ("cm", INCHES_PER_CENTIMETER),
+        ("mm", INCHES_PER_MILLIMETER),
+    ],
+    angles: &[("deg", 1.0), ("rad", DEGREES_PER_RADIAN)],
+    plain: true,
+    length: "in",
+    angle: "deg",
+};
+
+pub const PLAIN_UNITS: Units = Units {
+    lengths: &[],
+    angles: &[],
+    plain: true,
+    length: PLAIN,
+    angle: PLAIN,
+};
+
+fn lookup(
+    units: &'static [(&'static str, f64)],
+    plain: bool,
+    suffix: Option<&str>,
+) -> Option<(&'static str, f64)> {
+    let Some(suffix) = suffix else {
+        return plain.then_some((PLAIN, 1.0));
+    };
+    let name = suffix.strip_prefix(SUFFIX_PREFIX)?;
     units
         .iter()
         .find(|(unit, _)| *unit == name)
         .map(|(unit, factor)| (*unit, *factor))
-}
-
-pub fn length(value: f64, suffix: &str, range: TextRange) -> Option<Length> {
-    lookup(LENGTH_UNITS, suffix).map(|(unit, factor)| Length {
-        inches: value * factor,
-        unit,
-        range,
-    })
 }
 
 fn factor(units: &[(&str, f64)], unit: &str) -> f64 {
@@ -63,21 +98,35 @@ fn literal(value: f64, unit: &str) -> String {
     let text = format!("{value:.LITERAL_DECIMALS$}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
     let text = if text == NEGATIVE_ZERO { ZERO } else { text };
-    format!("{text}_{unit}")
+    if unit.is_empty() {
+        text.to_owned()
+    } else {
+        format!("{text}{SUFFIX_PREFIX}{unit}")
+    }
 }
 
-pub fn length_literal(inches: f64, unit: &str) -> String {
-    literal(inches / factor(LENGTH_UNITS, unit), unit)
-}
+impl Units {
+    pub fn length(&self, value: f64, suffix: Option<&str>, range: TextRange) -> Option<Length> {
+        lookup(self.lengths, self.plain, suffix).map(|(unit, factor)| Length {
+            inches: value * factor,
+            unit,
+            range,
+        })
+    }
 
-pub fn angle_literal(degrees: f64, unit: &str) -> String {
-    literal(degrees / factor(ANGLE_UNITS, unit), unit)
-}
+    pub fn angle(&self, value: f64, suffix: Option<&str>, range: TextRange) -> Option<Angle> {
+        lookup(self.angles, self.plain, suffix).map(|(unit, factor)| Angle {
+            degrees: value * factor,
+            unit,
+            range,
+        })
+    }
 
-pub fn angle(value: f64, suffix: &str, range: TextRange) -> Option<Angle> {
-    lookup(ANGLE_UNITS, suffix).map(|(unit, factor)| Angle {
-        degrees: value * factor,
-        unit,
-        range,
-    })
+    pub fn length_literal(&self, inches: f64, unit: &str) -> String {
+        literal(inches / factor(self.lengths, unit), unit)
+    }
+
+    pub fn angle_literal(&self, degrees: f64, unit: &str) -> String {
+        literal(degrees / factor(self.angles, unit), unit)
+    }
 }

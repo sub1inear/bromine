@@ -12,7 +12,7 @@ import {
   type MagnetReference,
 } from "./geometry";
 import type { Edit, Route } from "./protocol";
-import { segmentsOf, type Stop, stopsOf } from "./route";
+import { alongRail, segmentsOf, type Stop, stopsOf, travelOnRail } from "./route";
 
 export interface RouteCanvasEvents {
   readonly select: (segment: number | null) => void;
@@ -23,6 +23,7 @@ interface Preview {
   readonly x: number;
   readonly y: number;
   readonly heading: number | null;
+  readonly travel: number | null;
 }
 
 type Gesture =
@@ -231,11 +232,22 @@ export class RouteCanvas {
     if (gesture.kind === "move") {
       const wanted = { x: pointer.x + gesture.offset.x, y: pointer.y + gesture.offset.y };
       const placed = event.shiftKey ? this.attract(wanted, gesture.stop) : wanted;
-      this.previews.set(gesture.stop.segment, {
-        x: roundTo(placed.x, POSITION_STEP_IN),
-        y: roundTo(placed.y, POSITION_STEP_IN),
-        heading: null,
-      });
+      const rail = gesture.stop.rail;
+      if (rail) {
+        const travel = roundTo(travelOnRail(rail, placed), POSITION_STEP_IN);
+        this.previews.set(gesture.stop.segment, {
+          ...alongRail(rail, travel),
+          heading: null,
+          travel,
+        });
+      } else {
+        this.previews.set(gesture.stop.segment, {
+          x: roundTo(placed.x, POSITION_STEP_IN),
+          y: roundTo(placed.y, POSITION_STEP_IN),
+          heading: null,
+          travel: null,
+        });
+      }
     } else {
       const heading = headingBetween(gesture.stop, pointer);
       const step = event.shiftKey ? HEADING_SNAP_DEG : HEADING_STEP_DEG;
@@ -243,6 +255,7 @@ export class RouteCanvas {
         x: gesture.stop.x,
         y: gesture.stop.y,
         heading: boundHeading(roundTo(heading, step)),
+        travel: null,
       });
     }
     this.view.redraw();
@@ -268,7 +281,16 @@ export class RouteCanvas {
         break;
       case "move": {
         const preview = this.previews.get(gesture.stop.segment);
-        if (gesture.moved && preview) {
+        if (!gesture.moved || !preview) {
+          break;
+        }
+        if (preview.travel !== null) {
+          this.events.edit({
+            type: "setDistance",
+            segment: gesture.stop.segment,
+            distance: preview.travel,
+          });
+        } else {
           this.events.edit({
             type: "moveWaypoint",
             segment: gesture.stop.segment,

@@ -13,7 +13,7 @@ use std::thread;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use bromine_path::BROMINE;
+use bromine_path::Dialect;
 use bromine_path::host::PathHost;
 
 use crate::websocket::{self, Relay};
@@ -70,6 +70,7 @@ pub struct UiServer {
     token: String,
     root: Option<PathBuf>,
     project: PathBuf,
+    dialect: &'static Dialect,
 }
 
 enum Outcome {
@@ -116,7 +117,11 @@ impl Response {
 }
 
 impl UiServer {
-    pub fn bind(root: Option<PathBuf>, project: PathBuf) -> Result<Self> {
+    pub fn bind(
+        root: Option<PathBuf>,
+        project: PathBuf,
+        dialect: &'static Dialect,
+    ) -> Result<Self> {
         let root = root
             .map(|root| {
                 fs::canonicalize(&root)
@@ -132,6 +137,7 @@ impl UiServer {
             token: new_token()?,
             root,
             project,
+            dialect,
         })
     }
 
@@ -215,7 +221,7 @@ impl UiServer {
 
     fn relay(&self, mut stream: TcpStream, app: &str, key: &str) {
         let host = match app {
-            PATH_APP => PathHost::new(&self.project, &BROMINE),
+            PATH_APP => PathHost::new(&self.project, self.dialect),
             _ => return,
         };
         let Ok(mut host) = host else {

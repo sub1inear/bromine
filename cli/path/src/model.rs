@@ -42,6 +42,7 @@ pub enum MotionKind {
     SwingToAngle,
     SwingToPoint,
     SwingBy,
+    DriveBy,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -66,6 +67,9 @@ pub enum Target {
     Angle {
         angle: Angle,
     },
+    Distance {
+        distance: Length,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -81,6 +85,7 @@ pub struct Segment {
     pub side: Option<DriveSide>,
     pub settings: Option<String>,
     pub statement: TextRange,
+    pub wait: Option<TextRange>,
     pub range: TextRange,
 }
 

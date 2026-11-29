@@ -5,12 +5,14 @@
  */
 
 use std::io::{self, BufRead, Write};
+use std::path::Path;
 
 use anyhow::{Result, bail};
 use bromine_path::model::Target;
-use bromine_path::{BROMINE, Item, Route, discover, session};
+use bromine_path::{Dialect, Item, Route, dialect, discover, session};
+use bromine_project::Project;
 
-use crate::cli::{PathCommand, PathListArgs, PathServeArgs, PathShowArgs};
+use crate::cli::{DialectArg, PathCommand, PathListArgs, PathServeArgs, PathShowArgs};
 use crate::output::{Output, table};
 
 const LIST_KIND: &str = "path-list";
@@ -24,17 +26,29 @@ pub fn run(command: PathCommand, out: &Output) -> Result<()> {
     }
 }
 
+pub fn route_dialect(choice: &DialectArg, start: &Path) -> &'static Dialect {
+    choice
+        .dialect
+        .as_deref()
+        .and_then(dialect::named)
+        .unwrap_or_else(|| match Project::open(start) {
+            Ok(project) => dialect::for_templates(|name| project.template(name).is_some()),
+            Err(_) => &dialect::BROMINE,
+        })
+}
+
 fn serve(args: PathServeArgs) -> Result<()> {
     if !args.stdio {
         bail!("only --stdio is supported; bromine ui path serves the browser");
     }
+    let dialect_for = |file: &Path| route_dialect(&args.dialect, file);
     let mut stdout = io::stdout().lock();
     for line in io::stdin().lock().lines() {
         let line = line?;
         if line.trim().is_empty() {
             continue;
         }
-        writeln!(stdout, "{}", session::respond(&line, &BROMINE))?;
+        writeln!(stdout, "{}", session::respond(&line, &dialect_for))?;
         stdout.flush()?;
     }
     Ok(())
@@ -48,13 +62,14 @@ fn describe_target(target: Option<&Target>) -> String {
             x.inches, y.inches, heading.degrees
         ),
         Some(Target::Angle { angle }) => format!("{:.1} deg", angle.degrees),
+        Some(Target::Distance { distance }) => format!("{:.1} in", distance.inches),
         None => "(computed)".to_owned(),
     }
 }
 
 fn show(args: PathShowArgs, out: &Output) -> Result<()> {
     let project = std::path::absolute(&args.project.project)?;
-    let routes: Vec<Route> = discover::routes(&project, &BROMINE)?
+    let routes: Vec<Route> = discover::routes(&project, route_dialect(&args.dialect, &project))?
         .into_iter()
         .filter(|route| route.name == args.route)
         .collect();
@@ -103,7 +118,7 @@ fn show(args: PathShowArgs, out: &Output) -> Result<()> {
 
 fn list(args: PathListArgs, out: &Output) -> Result<()> {
     let project = std::path::absolute(&args.project.project)?;
-    let listing = discover::listing(&project, &BROMINE)?;
+    let listing = discover::listing(&project, route_dialect(&args.dialect, &project))?;
     out.result(LIST_KIND, &listing, || {
         if listing.routes.is_empty() {
             return "No routes found".to_owned();

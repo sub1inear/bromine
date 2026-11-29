@@ -10,15 +10,13 @@ use serde::{Deserialize, Serialize};
 use crate::dialect::{Argument, Dialect};
 use crate::model::{DriveSide, MotionKind, Route, Segment, Target, TextRange};
 use crate::parse;
-use crate::units::{self, DEFAULT_ANGLE_UNIT, DEFAULT_LENGTH_UNIT};
 
 const NEWLINE: char = '\n';
 const CARRIAGE_RETURN: char = '\r';
 const CRLF: &str = "\r\n";
 const LF: &str = "\n";
-const SIDE_SCOPE: &str = "DriveSide::";
-const LEFT: &str = "Left";
-const RIGHT: &str = "Right";
+const EMPTY_SETTINGS: &str = "{}";
+const SYNCHRONOUS: &str = "false";
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -32,6 +30,10 @@ pub enum Edit {
         segment: usize,
         heading: f64,
     },
+    SetDistance {
+        segment: usize,
+        distance: f64,
+    },
     Insert {
         after: usize,
         kind: MotionKind,
@@ -40,6 +42,7 @@ pub enum Edit {
         x: Option<f64>,
         y: Option<f64>,
         heading: Option<f64>,
+        distance: Option<f64>,
         side: Option<DriveSide>,
     },
     Delete {
@@ -127,8 +130,15 @@ fn editable(route: &Route, index: usize) -> Result<&Segment> {
 
 pub fn edit(source: &str, dialect: &Dialect, route: &Route, edit: &Edit) -> Result<Vec<TextEdit>> {
     match edit {
-        Edit::MoveWaypoint { segment, x, y } => move_waypoint(source, route, *segment, *x, *y),
-        Edit::SetHeading { segment, heading } => set_heading(source, route, *segment, *heading),
+        Edit::MoveWaypoint { segment, x, y } => {
+            move_waypoint(source, dialect, route, *segment, *x, *y)
+        }
+        Edit::SetHeading { segment, heading } => {
+            set_heading(source, dialect, route, *segment, *heading)
+        }
+        Edit::SetDistance { segment, distance } => {
+            set_distance(source, dialect, route, *segment, *distance)
+        }
         Edit::Delete { segment } => delete(source, route, *segment),
         Edit::Insert {
             after,
@@ -137,6 +147,7 @@ pub fn edit(source: &str, dialect: &Dialect, route: &Route, edit: &Edit) -> Resu
             x,
             y,
             heading,
+            distance,
             side,
         } => {
             let anchor = segment(route, *after)?;
@@ -146,15 +157,17 @@ pub fn edit(source: &str, dialect: &Dialect, route: &Route, edit: &Edit) -> Resu
                 x: *x,
                 y: *y,
                 heading: *heading,
+                distance: *distance,
                 side: *side,
             };
             let indent = parse::line_indent(source, anchor.statement.start);
-            let text = format!(
-                "{}{indent}{};",
-                line_break(source),
-                motion.call(dialect, &anchor.receiver, &anchor.access)?
-            );
-            let end = anchor.statement.end;
+            let line_break = line_break(source);
+            let lines = motion.statements(dialect, &anchor.receiver, &anchor.access)?;
+            let text: String = lines
+                .iter()
+                .map(|line| format!("{line_break}{indent}{line}"))
+                .collect();
+            let end = anchor.wait.unwrap_or(anchor.statement).end;
             Ok(vec![text_edit(source, end, end, text)])
         }
     }
@@ -166,76 +179,138 @@ pub(crate) struct NewMotion {
     pub x: Option<f64>,
     pub y: Option<f64>,
     pub heading: Option<f64>,
+    pub distance: Option<f64>,
     pub side: Option<DriveSide>,
 }
 
-impl NewMotion {
-    pub fn call(&self, dialect: &Dialect, receiver: &str, access: &str) -> Result<String> {
-        let call = dialect
-            .function(self.kind, self.asynchronous)
-            .with_context(|| format!("the {} dialect has no such motion", dialect.name))?;
-        let (x, y, heading) = (self.x, self.y, self.heading);
-        let mut arguments = Vec::new();
-        for role in call.arguments {
-            let argument = match role {
-                Argument::Point => point(x, y)?,
-                Argument::Pose => pose(x, y, heading)?,
-                Argument::PointOrPose if self.kind == MotionKind::MoveToPose => {
-                    pose(x, y, heading)?
-                }
-                Argument::PointOrPose => point(x, y)?,
-                Argument::Angle => angle(heading)?,
-                Argument::Side => side_argument(self.side),
-                Argument::Settings => break,
-            };
-            arguments.push(argument);
-        }
-        Ok(format!(
-            "{receiver}{access}{}({})",
-            call.function,
-            arguments.join(", ")
-        ))
-    }
+struct Written {
+    text: String,
+    optional: bool,
 }
 
 fn required(value: Option<f64>, name: &str) -> Result<f64> {
     value.with_context(|| format!("the new segment needs {name}"))
 }
 
-fn point(x: Option<f64>, y: Option<f64>) -> Result<String> {
-    Ok(format!(
-        "{{{}, {}}}",
-        units::length_literal(required(x, "x")?, DEFAULT_LENGTH_UNIT),
-        units::length_literal(required(y, "y")?, DEFAULT_LENGTH_UNIT)
-    ))
-}
+impl NewMotion {
+    pub fn statements(
+        &self,
+        dialect: &Dialect,
+        receiver: &str,
+        access: &str,
+    ) -> Result<Vec<String>> {
+        let call = dialect
+            .function(self.kind, self.asynchronous)
+            .with_context(|| format!("the {} dialect has no such motion", dialect.name))?;
+        let mut arguments: Vec<Written> = Vec::new();
+        let mut asynchronous = call.asynchronous;
+        for role in call.arguments {
+            let written = |text: String| Written {
+                text,
+                optional: false,
+            };
+            let argument = match role {
+                Argument::X => written(self.x_literal(dialect)?),
+                Argument::Y => written(self.y_literal(dialect)?),
+                Argument::Heading | Argument::Angle => written(self.heading_literal(dialect)?),
+                Argument::Distance => written(self.distance_literal(dialect)?),
+                Argument::Point => written(self.point(dialect)?),
+                Argument::Pose => written(self.pose(dialect)?),
+                Argument::PointOrPose => written(self.point_or_pose(dialect)?),
+                Argument::Odom(tail) => {
+                    written(format!("{{{}, {tail}}}", self.point_or_pose(dialect)?))
+                }
+                Argument::Side => written(self.side(dialect).to_owned()),
+                Argument::Fixed(text) => written((*text).to_owned()),
+                Argument::Settings => Written {
+                    text: EMPTY_SETTINGS.to_owned(),
+                    optional: true,
+                },
+                Argument::Async if self.asynchronous => break,
+                Argument::Async => {
+                    asynchronous = false;
+                    written(SYNCHRONOUS.to_owned())
+                }
+                Argument::Rest => break,
+            };
+            arguments.push(argument);
+        }
+        while arguments.last().is_some_and(|argument| argument.optional) {
+            arguments.pop();
+        }
+        let arguments: Vec<String> = arguments
+            .into_iter()
+            .map(|argument| argument.text)
+            .collect();
+        let mut statements = vec![format!(
+            "{receiver}{access}{}({});",
+            call.function,
+            arguments.join(", ")
+        )];
+        if asynchronous && !self.asynchronous {
+            if let Some(wait) = dialect.wait {
+                statements.push(format!("{receiver}{access}{wait}();"));
+            }
+        }
+        Ok(statements)
+    }
 
-fn pose(x: Option<f64>, y: Option<f64>, heading: Option<f64>) -> Result<String> {
-    Ok(format!(
-        "{{{}, {}, {}}}",
-        units::length_literal(required(x, "x")?, DEFAULT_LENGTH_UNIT),
-        units::length_literal(required(y, "y")?, DEFAULT_LENGTH_UNIT),
-        units::angle_literal(required(heading, "a heading")?, DEFAULT_ANGLE_UNIT)
-    ))
-}
+    fn x_literal(&self, dialect: &Dialect) -> Result<String> {
+        let units = dialect.units;
+        Ok(units.length_literal(required(self.x, "x")?, units.length))
+    }
 
-fn angle(heading: Option<f64>) -> Result<String> {
-    Ok(units::angle_literal(
-        required(heading, "a heading")?,
-        DEFAULT_ANGLE_UNIT,
-    ))
-}
+    fn y_literal(&self, dialect: &Dialect) -> Result<String> {
+        let units = dialect.units;
+        Ok(units.length_literal(required(self.y, "y")?, units.length))
+    }
 
-fn side_argument(side: Option<DriveSide>) -> String {
-    let name = match side.unwrap_or(DriveSide::Left) {
-        DriveSide::Left => LEFT,
-        DriveSide::Right => RIGHT,
-    };
-    format!("{SIDE_SCOPE}{name}")
+    fn heading_literal(&self, dialect: &Dialect) -> Result<String> {
+        let units = dialect.units;
+        Ok(units.angle_literal(required(self.heading, "a heading")?, units.angle))
+    }
+
+    fn distance_literal(&self, dialect: &Dialect) -> Result<String> {
+        let units = dialect.units;
+        Ok(units.length_literal(required(self.distance, "a distance")?, units.length))
+    }
+
+    fn point(&self, dialect: &Dialect) -> Result<String> {
+        Ok(format!(
+            "{{{}, {}}}",
+            self.x_literal(dialect)?,
+            self.y_literal(dialect)?
+        ))
+    }
+
+    fn pose(&self, dialect: &Dialect) -> Result<String> {
+        Ok(format!(
+            "{{{}, {}, {}}}",
+            self.x_literal(dialect)?,
+            self.y_literal(dialect)?,
+            self.heading_literal(dialect)?
+        ))
+    }
+
+    fn point_or_pose(&self, dialect: &Dialect) -> Result<String> {
+        if self.kind == MotionKind::MoveToPose {
+            self.pose(dialect)
+        } else {
+            self.point(dialect)
+        }
+    }
+
+    fn side(&self, dialect: &Dialect) -> &'static str {
+        match self.side.unwrap_or(DriveSide::Left) {
+            DriveSide::Left => dialect.sides.left,
+            DriveSide::Right => dialect.sides.right,
+        }
+    }
 }
 
 fn move_waypoint(
     source: &str,
+    dialect: &Dialect,
     route: &Route,
     index: usize,
     x: f64,
@@ -246,13 +321,20 @@ fn move_waypoint(
         Some(Target::Point { x, y } | Target::Pose { x, y, .. }) => (x, y),
         _ => bail!("segment {index} of {} has no position", route.name),
     };
+    let units = dialect.units;
     Ok(vec![
-        replace(source, old_x.range, units::length_literal(x, old_x.unit)),
-        replace(source, old_y.range, units::length_literal(y, old_y.unit)),
+        replace(source, old_x.range, units.length_literal(x, old_x.unit)),
+        replace(source, old_y.range, units.length_literal(y, old_y.unit)),
     ])
 }
 
-fn set_heading(source: &str, route: &Route, index: usize, heading: f64) -> Result<Vec<TextEdit>> {
+fn set_heading(
+    source: &str,
+    dialect: &Dialect,
+    route: &Route,
+    index: usize,
+    heading: f64,
+) -> Result<Vec<TextEdit>> {
     let segment = editable(route, index)?;
     let old = match &segment.target {
         Some(Target::Pose { heading, .. }) => heading,
@@ -262,29 +344,46 @@ fn set_heading(source: &str, route: &Route, index: usize, heading: f64) -> Resul
     Ok(vec![replace(
         source,
         old.range,
-        units::angle_literal(heading, old.unit),
+        dialect.units.angle_literal(heading, old.unit),
+    )])
+}
+
+fn set_distance(
+    source: &str,
+    dialect: &Dialect,
+    route: &Route,
+    index: usize,
+    distance: f64,
+) -> Result<Vec<TextEdit>> {
+    let segment = editable(route, index)?;
+    let Some(Target::Distance { distance: old }) = &segment.target else {
+        bail!("segment {index} of {} has no distance", route.name);
+    };
+    Ok(vec![replace(
+        source,
+        old.range,
+        dialect.units.length_literal(distance, old.unit),
     )])
 }
 
 fn delete(source: &str, route: &Route, index: usize) -> Result<Vec<TextEdit>> {
     let segment = editable(route, index)?;
-    let statement = segment.statement;
-    let line_start = source[..statement.start]
-        .rfind(NEWLINE)
-        .map_or(0, |index| index + 1);
-    let rest = &source[statement.end..];
+    let first = segment.statement.start;
+    let last = segment.wait.unwrap_or(segment.statement).end;
+    let line_start = source[..first].rfind(NEWLINE).map_or(0, |index| index + 1);
+    let rest = &source[last..];
     let line_end = rest
         .find(NEWLINE)
-        .map_or(source.len(), |index| statement.end + index + 1);
-    let alone = source[line_start..statement.start].trim().is_empty()
-        && source[statement.end..line_end]
+        .map_or(source.len(), |index| last + index + 1);
+    let alone = source[line_start..first].trim().is_empty()
+        && source[last..line_end]
             .trim_end_matches([NEWLINE, CARRIAGE_RETURN])
             .trim()
             .is_empty();
     let (start, end) = if alone {
         (line_start, line_end)
     } else {
-        (statement.start, statement.end)
+        (first, last)
     };
     Ok(vec![text_edit(source, start, end, String::new())])
 }

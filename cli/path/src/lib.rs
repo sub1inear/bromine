@@ -14,5 +14,5 @@ pub mod parse;
 pub mod session;
 mod units;
 
-pub use dialect::{BROMINE, Dialect};
+pub use dialect::{BROMINE, DIALECTS, Dialect, EZ_TEMPLATE, LEMLIB};
 pub use model::{Item, Route, Segment};

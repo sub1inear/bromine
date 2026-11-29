@@ -13,7 +13,6 @@ use crate::dialect::{Argument, Call, Dialect};
 use crate::model::{
     Angle, DriveSide, Item, Length, Marker, MotionKind, Route, Segment, Target, TextRange,
 };
-use crate::units;
 
 const FUNCTION_DEFINITION: &str = "function_definition";
 const FUNCTION_DECLARATOR: &str = "function_declarator";
@@ -35,8 +34,10 @@ const SCOPE: &str = "::";
 const MEMBER_ACCESS: &str = ".";
 const POINT_TYPE: &str = "Point";
 const POSE_TYPE: &str = "Pose";
-const LEFT: &str = "Left";
-const RIGHT: &str = "Right";
+const TRUE: &str = "true";
+const FALSE: &str = "false";
+const HEX_PREFIX: &str = "0x";
+const FLOAT_SUFFIXES: [char; 2] = ['f', 'F'];
 const DIGIT_SEPARATOR: char = '\'';
 const NEWLINE: char = '\n';
 
@@ -153,6 +154,44 @@ fn unwrap_parentheses(mut node: Node) -> Node {
     node
 }
 
+fn last_name(text: &str) -> &str {
+    text.rsplit(SCOPE).next().unwrap_or(text).trim()
+}
+
+#[derive(Debug, Default)]
+struct Parts {
+    x: Option<Length>,
+    y: Option<Length>,
+    heading: Option<Angle>,
+    angle: Option<Angle>,
+    distance: Option<Length>,
+    braced: Option<Target>,
+    side: Option<DriveSide>,
+    settings: Option<String>,
+    asynchronous: Option<bool>,
+}
+
+impl Parts {
+    fn target(&mut self) -> Option<Target> {
+        if let Some(target) = self.braced.take() {
+            return Some(target);
+        }
+        match (self.x, self.y, self.heading, self.angle, self.distance) {
+            (Some(x), Some(y), Some(heading), _, _) => Some(Target::Pose { x, y, heading }),
+            (Some(x), Some(y), None, _, _) => Some(Target::Point { x, y }),
+            (None, None, None, Some(angle), _) => Some(Target::Angle { angle }),
+            (None, None, None, None, Some(distance)) => Some(Target::Distance { distance }),
+            _ => None,
+        }
+    }
+}
+
+struct Resolved {
+    kind: MotionKind,
+    target: Target,
+    parts: Parts,
+}
+
 impl Reader<'_> {
     fn text(&self, node: Node) -> &str {
         &self.source[node.byte_range()]
@@ -161,8 +200,11 @@ impl Reader<'_> {
     fn route(&self, function: Node, file: &Path) -> Option<Route> {
         let body = function.child_by_field_name("body")?;
         let name = function_name(self.source, function)?;
+        let statements = named_children(body);
         let mut items = Vec::new();
-        for statement in named_children(body) {
+        let mut index = 0;
+        while let Some(statement) = statements.get(index).copied() {
+            index += 1;
             let mut calls = Vec::new();
             self.motion_calls(statement, &mut calls);
             if calls.is_empty() {
@@ -174,11 +216,20 @@ impl Reader<'_> {
             }
             let direct = self.direct_call(statement);
             let single = calls.len() == 1;
-            for (node, call) in calls {
+            for (node, function) in calls {
                 let editable = single && direct == Some(node);
-                items.push(Item::Segment(Box::new(
-                    self.segment(statement, node, &call, editable),
-                )));
+                let mut segment = self.segment(statement, node, function, editable);
+                if single && segment.asynchronous {
+                    let next = statements.get(index).copied();
+                    if let Some(wait) =
+                        next.filter(|next| self.waits_for(statement, *next, &segment))
+                    {
+                        segment.wait = Some(range(wait));
+                        segment.asynchronous = false;
+                        index += 1;
+                    }
+                }
+                items.push(Item::Segment(Box::new(segment)));
             }
         }
         items
@@ -192,17 +243,29 @@ impl Reader<'_> {
             })
     }
 
-    fn motion_calls<'tree>(&self, node: Node<'tree>, calls: &mut Vec<(Node<'tree>, Call)>) {
-        if let Some(call) = self.motion_call(node) {
-            calls.push((node, call));
+    fn waits_for(&self, statement: Node, next: Node, segment: &Segment) -> bool {
+        if !self.source[statement.end_byte()..next.start_byte()]
+            .trim()
+            .is_empty()
+        {
+            return false;
         }
-        let mut cursor = node.walk();
-        for child in node.named_children(&mut cursor) {
-            self.motion_calls(child, calls);
-        }
+        let Some(call) = self.direct_call(next) else {
+            return false;
+        };
+        let Some((receiver, function)) = self.method(call) else {
+            return false;
+        };
+        let no_arguments = call
+            .child_by_field_name("arguments")
+            .is_some_and(|arguments| named_children(arguments).is_empty());
+        no_arguments
+            && self.dialect.is_wait(function)
+            && self.text(receiver) == segment.receiver
+            && next.kind() == EXPRESSION_STATEMENT
     }
 
-    fn motion_call(&self, node: Node) -> Option<Call> {
+    fn method<'tree>(&self, node: Node<'tree>) -> Option<(Node<'tree>, &str)> {
         if node.kind() != CALL_EXPRESSION {
             return None;
         }
@@ -210,8 +273,26 @@ impl Reader<'_> {
         if function.kind() != FIELD_EXPRESSION {
             return None;
         }
+        let receiver = function.child_by_field_name("argument")?;
         let field = function.child_by_field_name("field")?;
-        self.dialect.call(self.text(field)).copied()
+        Some((receiver, self.text(field)))
+    }
+
+    fn motion_calls<'tree, 'a>(
+        &'a self,
+        node: Node<'tree>,
+        calls: &mut Vec<(Node<'tree>, &'a str)>,
+    ) {
+        let known = self
+            .method(node)
+            .filter(|(_, function)| self.dialect.candidates(function).next().is_some());
+        if let Some((_, function)) = known {
+            calls.push((node, function));
+        }
+        let mut cursor = node.walk();
+        for child in node.named_children(&mut cursor) {
+            self.motion_calls(child, calls);
+        }
     }
 
     fn direct_call<'tree>(&self, statement: Node<'tree>) -> Option<Node<'tree>> {
@@ -230,11 +311,11 @@ impl Reader<'_> {
         (expression.kind() == CALL_EXPRESSION).then_some(expression)
     }
 
-    fn segment(&self, statement: Node, node: Node, call: &Call, editable: bool) -> Segment {
-        let function = node.child_by_field_name("function");
+    fn segment(&self, statement: Node, node: Node, function: &str, editable: bool) -> Segment {
+        let callee = node.child_by_field_name("function");
         let field_text = |name: &str| {
-            function
-                .and_then(|function| function.child_by_field_name(name))
+            callee
+                .and_then(|callee| callee.child_by_field_name(name))
                 .map(|child| self.text(child).to_owned())
         };
         let receiver = field_text("argument").unwrap_or_default();
@@ -243,72 +324,121 @@ impl Reader<'_> {
             .child_by_field_name("arguments")
             .map(named_children)
             .unwrap_or_default();
-        let mut segment = Segment {
-            kind: call.kind,
+        let candidates: Vec<&Call> = self.dialect.candidates(function).collect();
+        let resolved = candidates.iter().find_map(|call| {
+            self.resolve(call, &arguments)
+                .map(|resolved| (*call, resolved))
+        });
+        let editable = editable && resolved.is_some();
+        let (call, target, kind, parts) = match resolved {
+            Some((call, resolved)) => (call, Some(resolved.target), resolved.kind, resolved.parts),
+            None => {
+                let call = candidates[0];
+                let mut parts = self.partial(call, &arguments);
+                (call, parts.target(), call.kind, parts)
+            }
+        };
+        Segment {
+            kind,
             function: call.function.to_owned(),
             receiver,
             access,
-            asynchronous: call.asynchronous,
+            asynchronous: parts.asynchronous.unwrap_or(call.asynchronous),
             editable,
-            target: None,
-            side: None,
-            settings: None,
+            target,
+            side: parts.side,
+            settings: parts.settings,
             statement: range(statement),
+            wait: None,
             range: range(node),
-        };
-        let resolved = arguments.len() <= call.arguments.len()
-            && arguments
-                .iter()
-                .zip(call.arguments)
-                .all(|(argument, expected)| self.argument(&mut segment, *argument, *expected))
-            && segment.target.is_some();
-        if !resolved {
-            segment.editable = false;
         }
-        segment
     }
 
-    fn argument(&self, segment: &mut Segment, node: Node, expected: Argument) -> bool {
-        match expected {
-            Argument::Point => self.set_target(segment, self.point(node)),
-            Argument::Pose => self.set_target(segment, self.pose(node)),
-            Argument::PointOrPose => {
-                if let Some(target) = self.pose(node) {
-                    segment.kind = MotionKind::MoveToPose;
-                    self.set_target(segment, Some(target))
-                } else {
-                    self.set_target(segment, self.point(node))
+    fn resolve(&self, call: &Call, arguments: &[Node]) -> Option<Resolved> {
+        let mut parts = Parts::default();
+        let mut roles = call.arguments.iter();
+        for argument in arguments {
+            match roles.next()? {
+                Argument::Rest => return self.finish(call, parts),
+                role => {
+                    if !self.argument(&mut parts, *argument, *role) {
+                        return None;
+                    }
                 }
             }
-            Argument::Angle => {
-                let angle = self.angle(node).map(|angle| Target::Angle { angle });
-                self.set_target(segment, angle)
+        }
+        self.finish(call, parts)
+    }
+
+    fn partial(&self, call: &Call, arguments: &[Node]) -> Parts {
+        let mut parts = Parts::default();
+        for (argument, role) in arguments.iter().zip(call.arguments) {
+            if *role == Argument::Rest {
+                break;
             }
-            Argument::Side => {
-                segment.side = self.side(node);
-                segment.side.is_some()
+            self.argument(&mut parts, *argument, *role);
+        }
+        parts
+    }
+
+    fn finish(&self, call: &Call, mut parts: Parts) -> Option<Resolved> {
+        let target = parts.target()?;
+        let kind = match (&target, call.kind) {
+            (Target::Pose { .. }, MotionKind::MoveToPoint) => MotionKind::MoveToPose,
+            (_, kind) => kind,
+        };
+        Some(Resolved {
+            kind,
+            target,
+            parts,
+        })
+    }
+
+    fn argument(&self, parts: &mut Parts, node: Node, role: Argument) -> bool {
+        fn set<T>(slot: &mut Option<T>, value: Option<T>) -> bool {
+            let found = value.is_some();
+            *slot = value;
+            found
+        }
+        match role {
+            Argument::X => set(&mut parts.x, self.length(node)),
+            Argument::Y => set(&mut parts.y, self.length(node)),
+            Argument::Heading => set(&mut parts.heading, self.angle(node)),
+            Argument::Angle => set(&mut parts.angle, self.angle(node)),
+            Argument::Distance => set(&mut parts.distance, self.length(node)),
+            Argument::Point => set(&mut parts.braced, self.point(node)),
+            Argument::Pose => set(&mut parts.braced, self.pose(node)),
+            Argument::PointOrPose => set(&mut parts.braced, self.point_or_pose(node)),
+            Argument::Odom(_) => {
+                let target = self
+                    .fields(node, None)
+                    .and_then(|fields| fields.first().copied())
+                    .and_then(|inner| self.point_or_pose(inner));
+                set(&mut parts.braced, target)
             }
+            Argument::Side => set(&mut parts.side, self.side(node)),
             Argument::Settings => {
-                segment.settings = Some(self.text(node).to_owned());
+                parts.settings = Some(self.text(node).to_owned());
                 true
             }
+            Argument::Async => set(&mut parts.asynchronous, self.boolean(node)),
+            Argument::Fixed(_) | Argument::Rest => true,
         }
     }
 
-    fn set_target(&self, segment: &mut Segment, target: Option<Target>) -> bool {
-        let found = target.is_some();
-        segment.target = target;
-        found
-    }
-
-    fn fields<'tree>(&self, node: Node<'tree>, type_name: &str) -> Option<Vec<Node<'tree>>> {
+    fn fields<'tree>(
+        &self,
+        node: Node<'tree>,
+        type_name: Option<&str>,
+    ) -> Option<Vec<Node<'tree>>> {
         let node = unwrap_parentheses(node);
         let list = match node.kind() {
             INITIALIZER_LIST => node,
             COMPOUND_LITERAL => {
                 let kind = node.child_by_field_name("type")?;
-                let kind = self.text(kind);
-                if kind.rsplit(SCOPE).next() != Some(type_name) {
+                let matches = type_name
+                    .is_none_or(|name| last_name(self.text(kind)).eq_ignore_ascii_case(name));
+                if !matches {
                     return None;
                 }
                 node.child_by_field_name("value")?
@@ -318,8 +448,12 @@ impl Reader<'_> {
         (list.kind() == INITIALIZER_LIST).then(|| named_children(list))
     }
 
+    fn point_or_pose(&self, node: Node) -> Option<Target> {
+        self.pose(node).or_else(|| self.point(node))
+    }
+
     fn point(&self, node: Node) -> Option<Target> {
-        let fields = self.fields(node, POINT_TYPE)?;
+        let fields = self.fields(node, Some(POINT_TYPE))?;
         let [x, y] = fields.as_slice() else {
             return None;
         };
@@ -330,7 +464,7 @@ impl Reader<'_> {
     }
 
     fn pose(&self, node: Node) -> Option<Target> {
-        let fields = self.fields(node, POSE_TYPE)?;
+        let fields = self.fields(node, Some(POSE_TYPE))?;
         let [x, y, heading] = fields.as_slice() else {
             return None;
         };
@@ -341,7 +475,21 @@ impl Reader<'_> {
         })
     }
 
-    fn literal(&self, node: Node) -> Option<(f64, String)> {
+    fn number(&self, node: Node) -> Option<f64> {
+        let text = self.text(node);
+        let text = if text.starts_with(HEX_PREFIX) {
+            text
+        } else {
+            text.trim_end_matches(FLOAT_SUFFIXES)
+        };
+        let digits: String = text
+            .chars()
+            .filter(|character| *character != DIGIT_SEPARATOR)
+            .collect();
+        digits.parse().ok()
+    }
+
+    fn literal(&self, node: Node) -> Option<(f64, Option<String>)> {
         let node = unwrap_parentheses(node);
         match node.kind() {
             UNARY_EXPRESSION => {
@@ -352,6 +500,7 @@ impl Reader<'_> {
                 let (value, suffix) = self.literal(node.child_by_field_name("argument")?)?;
                 Some((-value, suffix))
             }
+            NUMBER_LITERAL => Some((self.number(node)?, None)),
             USER_DEFINED_LITERAL => {
                 let children = named_children(node);
                 let number = children
@@ -360,12 +509,7 @@ impl Reader<'_> {
                 let suffix = children
                     .iter()
                     .find(|child| child.kind() == LITERAL_SUFFIX)?;
-                let digits: String = self
-                    .text(*number)
-                    .chars()
-                    .filter(|character| *character != DIGIT_SEPARATOR)
-                    .collect();
-                Some((digits.parse().ok()?, self.text(*suffix).to_owned()))
+                Some((self.number(*number)?, Some(self.text(*suffix).to_owned())))
             }
             _ => None,
         }
@@ -373,18 +517,34 @@ impl Reader<'_> {
 
     fn length(&self, node: Node) -> Option<Length> {
         let (value, suffix) = self.literal(node)?;
-        units::length(value, &suffix, range(node))
+        self.dialect
+            .units
+            .length(value, suffix.as_deref(), range(node))
     }
 
     fn angle(&self, node: Node) -> Option<Angle> {
         let (value, suffix) = self.literal(node)?;
-        units::angle(value, &suffix, range(node))
+        self.dialect
+            .units
+            .angle(value, suffix.as_deref(), range(node))
     }
 
     fn side(&self, node: Node) -> Option<DriveSide> {
-        match self.text(node).rsplit(SCOPE).next()? {
-            LEFT => Some(DriveSide::Left),
-            RIGHT => Some(DriveSide::Right),
+        let name = last_name(self.text(node));
+        let sides = self.dialect.sides;
+        if name == last_name(sides.left) {
+            Some(DriveSide::Left)
+        } else if name == last_name(sides.right) {
+            Some(DriveSide::Right)
+        } else {
+            None
+        }
+    }
+
+    fn boolean(&self, node: Node) -> Option<bool> {
+        match self.text(unwrap_parentheses(node)) {
+            TRUE => Some(true),
+            FALSE => Some(false),
             _ => None,
         }
     }

@@ -90,12 +90,17 @@ pub fn create(
         x: Some(route.x),
         y: Some(route.y),
         heading: Some(route.heading),
+        distance: None,
         side: None,
     };
+    let body: String = start
+        .statements(dialect, receiver, access)?
+        .iter()
+        .map(|line| format!("{indent}{line}{line_break}"))
+        .collect();
     let text = format!(
-        "{}{RETURN_TYPE} {name}(){open}{line_break}{indent}{};{line_break}}}{line_break}",
+        "{}{RETURN_TYPE} {name}(){open}{line_break}{body}}}{line_break}",
         separator(source, line_break),
-        start.call(dialect, receiver, access)?
     );
     let end = source.len();
     Ok(vec![edit::text_edit(source, end, end, text)])

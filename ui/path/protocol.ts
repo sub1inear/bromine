@@ -26,14 +26,16 @@ export type MotionKind =
   | "turnBy"
   | "swingToAngle"
   | "swingToPoint"
-  | "swingBy";
+  | "swingBy"
+  | "driveBy";
 
 export type DriveSide = "left" | "right";
 
 export type Target =
   | { readonly type: "point"; readonly x: Length; readonly y: Length }
   | { readonly type: "pose"; readonly x: Length; readonly y: Length; readonly heading: Angle }
-  | { readonly type: "angle"; readonly angle: Angle };
+  | { readonly type: "angle"; readonly angle: Angle }
+  | { readonly type: "distance"; readonly distance: Length };
 
 export interface Segment {
   readonly type: "segment";
@@ -47,6 +49,7 @@ export interface Segment {
   readonly side: DriveSide | null;
   readonly settings: string | null;
   readonly statement: TextRange;
+  readonly wait: TextRange | null;
   readonly range: TextRange;
 }
 
@@ -73,6 +76,7 @@ export type Edit =
       readonly y: number;
     }
   | { readonly type: "setHeading"; readonly segment: number; readonly heading: number }
+  | { readonly type: "setDistance"; readonly segment: number; readonly distance: number }
   | {
       readonly type: "insert";
       readonly after: number;
@@ -81,6 +85,7 @@ export type Edit =
       readonly x?: number;
       readonly y?: number;
       readonly heading?: number;
+      readonly distance?: number;
       readonly side?: DriveSide;
     }
   | { readonly type: "delete"; readonly segment: number };

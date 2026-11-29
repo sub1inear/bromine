@@ -10,6 +10,7 @@ use std::process::{Command, Stdio};
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
 
+use super::path;
 use crate::cli::{UiApp, UiArgs};
 use crate::locations::Locations;
 use crate::output::Output;
@@ -39,7 +40,8 @@ pub fn ui(args: UiArgs, out: &Output) -> Result<()> {
             None
         }
     };
-    let server = UiServer::bind(root, project.clone())?;
+    let dialect = path::route_dialect(&args.dialect, &project);
+    let server = UiServer::bind(root, project.clone(), dialect)?;
     let app = app_name(args.app);
     let serving = Serving {
         app,

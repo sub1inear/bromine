@@ -17,6 +17,7 @@ const KIND_ICONS: Readonly<Record<MotionKind, string>> = {
   swingToAngle: "redo",
   swingToPoint: "redo",
   swingBy: "redo",
+  driveBy: "arrow-up",
 };
 
 const LENGTH_STEP = "0.1";
@@ -33,6 +34,8 @@ function describe(target: Target | null): string {
       return `${formatLength(target.x.inches, units.length)}, ${formatLength(target.y.inches, units.length)}, ${formatAngle(target.heading.degrees, units.angle)}`;
     case "angle":
       return formatAngle(target.angle.degrees, units.angle);
+    case "distance":
+      return formatLength(target.distance.inches, units.length);
     case undefined:
       return "computed";
   }
@@ -138,6 +141,20 @@ export class SegmentList {
         this.number("Y", LENGTH_LABEL, y, LENGTH_STEP, segment.editable, (value) => {
           this.events.edit({ type: "moveWaypoint", segment: index, x, y: value });
         }),
+      );
+    }
+    if (target?.type === "distance") {
+      fields.push(
+        this.number(
+          "Distance",
+          LENGTH_LABEL,
+          target.distance.inches,
+          LENGTH_STEP,
+          segment.editable,
+          (value) => {
+            this.events.edit({ type: "setDistance", segment: index, distance: value });
+          },
+        ),
       );
     }
     const heading = headingOf(target);

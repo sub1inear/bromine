@@ -6,6 +6,8 @@
 
 use std::path::PathBuf;
 
+use bromine_path::DIALECTS;
+use clap::builder::PossibleValuesParser;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 pub const PROJECT_DEFAULT: &str = ".";
@@ -150,6 +152,8 @@ pub struct UiArgs {
     pub ui_dir: Option<PathBuf>,
     #[arg(long, help = "Print the address without opening a browser")]
     pub no_open: bool,
+    #[command(flatten)]
+    pub dialect: DialectArg,
 }
 
 #[derive(Debug, Args)]
@@ -208,24 +212,44 @@ pub enum PathCommand {
     Serve(PathServeArgs),
 }
 
+fn dialect_names() -> PossibleValuesParser {
+    PossibleValuesParser::new(DIALECTS.iter().map(|dialect| dialect.name))
+}
+
+#[derive(Debug, Args)]
+pub struct DialectArg {
+    #[arg(
+        long,
+        value_parser = dialect_names(),
+        help = "Library whose motion calls routes use (default: from the project's templates)"
+    )]
+    pub dialect: Option<String>,
+}
+
 #[derive(Debug, Args)]
 pub struct PathShowArgs {
     #[arg(help = "Route function name")]
     pub route: String,
     #[command(flatten)]
     pub project: ProjectArg,
+    #[command(flatten)]
+    pub dialect: DialectArg,
 }
 
 #[derive(Debug, Args)]
 pub struct PathServeArgs {
     #[arg(long, help = "Read requests from stdin and write responses to stdout")]
     pub stdio: bool,
+    #[command(flatten)]
+    pub dialect: DialectArg,
 }
 
 #[derive(Debug, Args)]
 pub struct PathListArgs {
     #[command(flatten)]
     pub project: ProjectArg,
+    #[command(flatten)]
+    pub dialect: DialectArg,
 }
 
 #[derive(Debug, Subcommand)]

@@ -44,6 +44,17 @@ enum Request {
     },
 }
 
+impl Request {
+    fn file(&self) -> &Path {
+        match self {
+            Request::Routes { file, .. }
+            | Request::Route { file, .. }
+            | Request::Edit { file, .. }
+            | Request::Create { file, .. } => file,
+        }
+    }
+}
+
 #[derive(Debug, Serialize)]
 struct EditResult {
     edits: Vec<TextEdit>,
@@ -57,7 +68,8 @@ pub fn find_route(text: &str, file: &Path, name: &str, dialect: &Dialect) -> Res
         .with_context(|| format!("no route named {name} in {}", file.display()))
 }
 
-fn handle(request: Request, dialect: &Dialect) -> Result<Value> {
+fn handle(request: Request, dialect_for: &dyn Fn(&Path) -> &'static Dialect) -> Result<Value> {
+    let dialect = dialect_for(request.file());
     match request {
         Request::Routes { file, text } => {
             Ok(serde_json::to_value(parse::routes(&text, &file, dialect)?)?)
@@ -86,7 +98,7 @@ fn handle(request: Request, dialect: &Dialect) -> Result<Value> {
     }
 }
 
-pub fn respond(line: &str, dialect: &Dialect) -> String {
+pub fn respond(line: &str, dialect_for: &dyn Fn(&Path) -> &'static Dialect) -> String {
     let mut id = Value::Null;
     let outcome = serde_json::from_str::<Value>(line)
         .context("the request is not JSON")
@@ -96,7 +108,7 @@ pub fn respond(line: &str, dialect: &Dialect) -> String {
             }
             serde_json::from_value::<Request>(value).context("unknown request")
         })
-        .and_then(|request| handle(request, dialect));
+        .and_then(|request| handle(request, dialect_for));
     let response = match outcome {
         Ok(result) => json!({ ID: id, "result": result }),
         Err(error) => json!({ ID: id, "error": { "message": format!("{error:#}") } }),
