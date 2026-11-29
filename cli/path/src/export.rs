@@ -434,9 +434,13 @@ pub fn export(source: &str, route: &Route, output: &Output) -> Exported {
     let mut unconverted = Vec::new();
     let mut tracked = Tracked::default();
     let mut index = 0;
+    let mut copied: Option<TextRange> = None;
     for item in &route.items {
         match item {
-            Item::Marker(marker) => lines.push(output.marker(&marker.text)),
+            Item::Marker(marker) => {
+                copied = None;
+                lines.push(output.marker(&marker.text));
+            }
             Item::Segment(segment) => {
                 let motion = if segment.editable {
                     motion(segment)
@@ -447,9 +451,13 @@ pub fn export(source: &str, route: &Route, output: &Output) -> Exported {
                     .as_ref()
                     .and_then(|motion| convert(output, motion, segment, tracked));
                 if let Some(text) = written {
+                    copied = None;
                     lines.push(text);
                 } else {
-                    lines.push(original(source, segment));
+                    if copied != Some(segment.statement) {
+                        lines.push(original(source, segment));
+                    }
+                    copied = Some(segment.statement);
                     unconverted.push(index);
                 }
                 tracked = follow(motion.as_ref(), tracked);
