@@ -7,7 +7,6 @@ import type { Route } from "./protocol";
 const MILLISECONDS_PER_SECOND = 1000;
 const TIME_DIGITS = 1;
 const SCRUB_STEP_S = 0.01;
-const PREVIEW_COLOR = "charts-blue";
 const PLAY_ICON = "play";
 const PAUSE_ICON = "debug-pause";
 
@@ -56,7 +55,7 @@ export class RoutePlayer {
     view.addLayer((context) => {
       const frame = this.active && this.timeline ? frameAt(this.timeline, this.time) : undefined;
       if (frame) {
-        drawRobot(context, view, frame.pose, ROBOT_SIZE, PREVIEW_COLOR);
+        drawRobot(context, frame.pose, ROBOT_SIZE);
       }
     });
     this.setRoute(null);

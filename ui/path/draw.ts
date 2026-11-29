@@ -14,11 +14,13 @@ const AIM_DASH_PX = 4;
 export interface StopStyle {
   readonly color: (stop: Stop) => string;
   readonly radius: (stop: Stop) => number;
+  readonly highlight: (stop: Stop) => boolean;
 }
 
 export const PLAIN_STYLE: StopStyle = {
   color: (stop) => (stop.editable ? PATH_COLOR : READ_ONLY_COLOR),
   radius: () => WAYPOINT_RADIUS_PX,
+  highlight: () => false,
 };
 
 export function drawStops(
@@ -56,7 +58,7 @@ export function drawStops(
     const color = colorOf(stop);
     if (stop.heading !== null) {
       const pose = { x: stop.x, y: stop.y, heading: stop.heading };
-      drawRobot(context, view, pose, ROBOT_SIZE, style.color(stop));
+      drawRobot(context, pose, ROBOT_SIZE, style.highlight(stop) ? style.color(stop) : null);
     }
     if (stop.kind === "turn") {
       continue;

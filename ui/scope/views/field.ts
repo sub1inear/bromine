@@ -286,7 +286,6 @@ export class FieldScopeView implements ScopeView {
           this.drawTrail(canvas, view, topic.name, sample.time, color);
           drawRobot(
             canvas,
-            view,
             sample.value,
             ROBOT_SIZE,
             color,

@@ -387,6 +387,7 @@ export class RouteCanvas {
     drawStops(context, this.view, stops, {
       color: (stop) => this.colorName(stop),
       radius: (stop) => (stop.segment === this.selected ? SELECTED_RADIUS_PX : WAYPOINT_RADIUS_PX),
+      highlight: (stop) => stop.segment === this.selected,
     });
     for (const stop of stops) {
       if (stop.segment === this.selected && stop.editable) {
