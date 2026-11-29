@@ -2,7 +2,7 @@
   "name": "bromine",
   "displayName": "Bromine",
   "description": "Build, upload and simulate PROS projects, and edit autonomous routes on the field",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "sublinear",
   "repository": {
     "type": "git",

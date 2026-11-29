@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- The README says which editor title bar icons run and debug the sim.
+
 ## 0.1.1
 
 - New icon.
