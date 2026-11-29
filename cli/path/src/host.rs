@@ -77,7 +77,7 @@ pub fn export_targets(project: &Path, templates: &[PathBuf]) -> Vec<ExportTarget
         .iter()
         .map(|dialect| ExportTarget {
             to: dialect.name.to_owned(),
-            label: dialect.template.to_owned(),
+            label: dialect.label.to_owned(),
         })
         .chain(templates.iter().map(|template| ExportTarget {
             to: project.join(template).to_string_lossy().into_owned(),

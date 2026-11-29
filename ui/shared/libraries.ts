@@ -1,5 +1,5 @@
 export const LIBRARIES = [
-  { name: "bromine", label: "bromine-lib" },
+  { name: "bromine", label: "Bromine Lib" },
   { name: "lemlib", label: "LemLib" },
   { name: "ez", label: "EZ-Template" },
 ] as const;

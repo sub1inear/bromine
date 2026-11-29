@@ -100,7 +100,7 @@ the simulator again instead.
 
 Bromine Path edits autonomous routes on a picture of the field. A route is a
 function in your project whose body calls motion functions such as
-`chassis.moveTo(...)`. Path reads bromine-lib, LemLib and EZ-Template calls
+`chassis.moveTo(...)`. Path reads Bromine Lib, LemLib and EZ-Template calls
 and picks the library from the templates installed in the project.
 
 Run Open Path, or click Open in Bromine Path above a route function, then pick
@@ -120,7 +120,7 @@ Bromine Scope shows what your program prints. It reads from the brain over USB
 or the controller radio, or from the simulator. Open it with the Scope button
 on a device card in the Bromine view or with Sim in Scope. To open it after
 every upload, set `bromine.upload.afterUpload` to `scope`. Telemetry from
-bromine-lib comes later.
+Bromine Lib comes later.
 
 Views sit in tabs and split panes. Drag a view by its header onto another view
 to move it there, or onto a tab to move it to that tab. Tabs can be dragged to

@@ -54,6 +54,7 @@ pub struct Sides {
 #[derive(Debug, Clone, Copy)]
 pub struct Dialect {
     pub name: &'static str,
+    pub label: &'static str,
     pub template: &'static str,
     pub headers: &'static str,
     pub calls: &'static [Call],
@@ -126,6 +127,7 @@ const SWING_POINT: &[Argument] = &[Point, Side, Settings];
 
 pub const BROMINE: Dialect = Dialect {
     name: "bromine",
+    label: "Bromine Lib",
     template: "bromine-lib",
     headers: "bromine-lib",
     calls: &[
@@ -159,6 +161,7 @@ const LEMLIB_TIMEOUT: Argument = Fixed(LEMLIB_TIMEOUT_MS);
 
 pub const LEMLIB: Dialect = Dialect {
     name: "lemlib",
+    label: "LemLib",
     template: "LemLib",
     headers: "lemlib",
     calls: &[
@@ -218,6 +221,7 @@ const EZ_ODOM: Argument = Odom("fwd, 110");
 
 pub const EZ_TEMPLATE: Dialect = Dialect {
     name: "ez",
+    label: "EZ-Template",
     template: "EZ-Template",
     headers: "EZ-Template",
     calls: &[
