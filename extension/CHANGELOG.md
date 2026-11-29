@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4
+
+- Path's library and export lists and the README call the robot library
+  Bromine Lib.
+- Uses bromine 0.4.1.
+
 ## 0.1.3
 
 - Bromine Path can make a route without a project: pick Scratch in the route
