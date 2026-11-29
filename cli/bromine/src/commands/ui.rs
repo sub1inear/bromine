@@ -55,10 +55,10 @@ pub fn ui(args: UiArgs, out: &Output) -> Result<()> {
     out.result(UI_KIND, &serving, || {
         format!("Serving at {}\nPress Ctrl+C to stop.", serving.url)
     });
-    if !args.no_open {
-        if let Err(error) = open_browser(&serving.url) {
-            out.warn(&format!("could not open a browser: {error:#}"));
-        }
+    if !args.no_open
+        && let Err(error) = open_browser(&serving.url)
+    {
+        out.warn(&format!("could not open a browser: {error:#}"));
     }
     server.serve()
 }

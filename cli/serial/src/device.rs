@@ -559,9 +559,14 @@ impl Device {
             progress,
         )?;
         let mut rgb = Vec::with_capacity(SCREEN_VISIBLE_WIDTH * SCREEN_HEIGHT * 3);
-        for row in raw.chunks_exact(SCREEN_WIDTH * PIXEL_BYTES) {
-            for pixel in row.chunks_exact(PIXEL_BYTES).take(SCREEN_VISIBLE_WIDTH) {
-                let value = u32::from_le_bytes([pixel[0], pixel[1], pixel[2], pixel[3]]);
+        for row in raw.as_chunks::<{ SCREEN_WIDTH * PIXEL_BYTES }>().0 {
+            for pixel in row
+                .as_chunks::<PIXEL_BYTES>()
+                .0
+                .iter()
+                .take(SCREEN_VISIBLE_WIDTH)
+            {
+                let value = u32::from_le_bytes(*pixel);
                 rgb.extend_from_slice(&value.to_be_bytes()[1..]);
             }
         }

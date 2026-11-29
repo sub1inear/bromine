@@ -134,10 +134,10 @@ impl fmt::Display for Template {
 
 fn rename_metadata(metadata: &mut Map<String, Value>) {
     for (alias, key) in METADATA_ALIASES {
-        if !metadata.contains_key(key) {
-            if let Some(value) = metadata.remove(alias) {
-                metadata.insert(key.to_owned(), value);
-            }
+        if !metadata.contains_key(key)
+            && let Some(value) = metadata.remove(alias)
+        {
+            metadata.insert(key.to_owned(), value);
         }
     }
 }

@@ -210,10 +210,10 @@ impl PathHost {
 
     pub fn poll(&mut self) -> Vec<String> {
         let mut out = Vec::new();
-        if let Some(target) = &self.target {
-            if fs::read_to_string(&target.file).ok() != self.seen {
-                self.sync(&mut out, None);
-            }
+        if let Some(target) = &self.target
+            && fs::read_to_string(&target.file).ok() != self.seen
+        {
+            self.sync(&mut out, None);
         }
         if self
             .listed_at

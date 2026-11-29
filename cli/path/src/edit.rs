@@ -256,10 +256,11 @@ impl NewMotion {
             call.function,
             arguments.join(", ")
         )];
-        if asynchronous && !self.asynchronous {
-            if let Some(wait) = dialect.wait {
-                statements.push(format!("{receiver}{access}{wait}();"));
-            }
+        if asynchronous
+            && !self.asynchronous
+            && let Some(wait) = dialect.wait
+        {
+            statements.push(format!("{receiver}{access}{wait}();"));
         }
         Ok(statements)
     }

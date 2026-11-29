@@ -45,7 +45,10 @@ pub fn extract(archive: &Path, destination: &Path) -> Result<()> {
         if entry.is_dir() {
             continue;
         }
-        let name = paths::normalize(entry.name())
+        let raw_name = entry
+            .name()
+            .with_context(|| format!("unreadable entry name in {}", archive.display()))?;
+        let name = paths::normalize(&raw_name)
             .with_context(|| format!("unsafe entry in {}", archive.display()))?;
         let target = paths::resolve(destination, &name);
         if let Some(parent) = target.parent() {

@@ -8,7 +8,7 @@ edition = "2024"
 license = "MPL-2.0"
 publish = false
 repository = "https://github.com/sub1inear/bromine"
-rust-version = "1.85"
+rust-version = "1.89"
 
 [profile.release]
 lto = true

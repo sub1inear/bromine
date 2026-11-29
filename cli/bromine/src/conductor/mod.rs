@@ -339,11 +339,12 @@ impl<'a> Conductor<'a> {
         self.state
             .templates
             .retain(|t| t.identifier() != identifier);
-        if let Some(location) = template.location.as_deref().map(Path::new) {
-            if location.starts_with(self.locations.templates()) && location.is_dir() {
-                fs::remove_dir_all(location)
-                    .with_context(|| format!("removing {}", location.display()))?;
-            }
+        if let Some(location) = template.location.as_deref().map(Path::new)
+            && location.starts_with(self.locations.templates())
+            && location.is_dir()
+        {
+            fs::remove_dir_all(location)
+                .with_context(|| format!("removing {}", location.display()))?;
         }
         self.save()
     }
@@ -412,13 +413,13 @@ impl<'a> Conductor<'a> {
     }
 
     pub fn new_project(&mut self, request: NewProject) -> Result<Project> {
-        if !request.request.options.force_system {
-            if let Some(existing) = Project::find(&request.path) {
-                bail!(
-                    "a project already exists at {}; delete it first",
-                    existing.display()
-                );
-            }
+        if !request.request.options.force_system
+            && let Some(existing) = Project::find(&request.path)
+        {
+            bail!(
+                "a project already exists at {}; delete it first",
+                existing.display()
+            );
         }
         let path = std::path::absolute(&request.path)?;
         if directories::BaseDirs::new().is_some_and(|dirs| dirs.home_dir() == path) {

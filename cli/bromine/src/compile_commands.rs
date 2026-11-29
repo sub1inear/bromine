@@ -150,10 +150,10 @@ pub fn wrap(args: Vec<OsString>) -> ExitCode {
         return ExitCode::FAILURE;
     };
     let args: Vec<OsString> = args.collect();
-    if let Some(capture) = env::var_os(CAPTURE_VARIABLE) {
-        if let Err(error) = record(Path::new(&capture), language, &args) {
-            eprintln!("Warning: could not record a compile command: {error:#}");
-        }
+    if let Some(capture) = env::var_os(CAPTURE_VARIABLE)
+        && let Err(error) = record(Path::new(&capture), language, &args)
+    {
+        eprintln!("Warning: could not record a compile command: {error:#}");
     }
     let mut command = Command::new(&compiler);
     command.args(&args);
