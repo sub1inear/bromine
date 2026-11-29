@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - Bromine Sim is now part of this extension, which is renamed Bromine. Uninstall
   the separate Bromine Sim extension (`sublinear.bromine-sim`).

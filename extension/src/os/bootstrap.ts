@@ -17,7 +17,7 @@ import type { Activity, Report } from "../shared/activity";
 import { type Cli, type CliRecord, CliError, progressFraction } from "../shared/cli";
 import * as pin from "./pin.json";
 
-const RELEASES = "https://github.com/sub1inear/bromine-os/releases/download";
+const RELEASES = "https://github.com/sub1inear/bromine/releases/download";
 const TAG_PREFIX = "cli-v";
 const CLI_DIRECTORY = "cli";
 const STAGING_PREFIX = ".staging-";
