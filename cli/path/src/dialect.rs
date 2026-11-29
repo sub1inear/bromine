@@ -51,6 +51,7 @@ pub struct Sides {
 pub struct Dialect {
     pub name: &'static str,
     pub template: &'static str,
+    pub headers: &'static str,
     pub calls: &'static [Call],
     pub units: Units,
     pub sides: Sides,
@@ -122,6 +123,7 @@ const SWING_POINT: &[Argument] = &[Point, Side, Settings];
 pub const BROMINE: Dialect = Dialect {
     name: "bromine",
     template: "bromine-lib",
+    headers: "bromine-lib",
     calls: &[
         call("setPose", SetPose, false, SET_POSE),
         call("moveTo", MoveToPoint, false, MOVE),
@@ -154,6 +156,7 @@ const LEMLIB_TIMEOUT: Argument = Fixed(LEMLIB_TIMEOUT_MS);
 pub const LEMLIB: Dialect = Dialect {
     name: "lemlib",
     template: "LemLib",
+    headers: "lemlib",
     calls: &[
         call("setPose", SetPose, false, &[X, Y, Heading]),
         call("setPose", SetPose, false, &[Pose]),
@@ -212,6 +215,7 @@ const EZ_ODOM: Argument = Odom("fwd, 110");
 pub const EZ_TEMPLATE: Dialect = Dialect {
     name: "ez",
     template: "EZ-Template",
+    headers: "EZ-Template",
     calls: &[
         call("odom_xyt_set", SetPose, false, &[X, Y, Heading]),
         call("odom_pose_set", SetPose, false, &[Pose]),
@@ -277,10 +281,19 @@ pub fn named(name: &str) -> Option<&'static Dialect> {
         .find(|dialect| dialect.name == name)
 }
 
-pub fn for_templates(installed: impl Fn(&str) -> bool) -> &'static Dialect {
+pub fn for_project(
+    installed: impl Fn(&str) -> bool,
+    has_headers: impl Fn(&str) -> bool,
+) -> &'static Dialect {
     DIALECTS
         .iter()
         .copied()
         .find(|dialect| installed(dialect.template))
+        .or_else(|| {
+            DIALECTS
+                .iter()
+                .copied()
+                .find(|dialect| has_headers(dialect.headers))
+        })
         .unwrap_or(&BROMINE)
 }

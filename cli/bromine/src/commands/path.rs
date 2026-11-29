@@ -23,6 +23,7 @@ use crate::cli::{
 };
 use crate::output::{Output, table};
 
+const INCLUDE_DIR: &str = "include";
 const LIST_KIND: &str = "path-list";
 const SHOW_KIND: &str = "path-show";
 const EXPORT_KIND: &str = "path-export";
@@ -51,7 +52,10 @@ pub fn route_dialect(choice: &DialectArg, start: &Path) -> &'static Dialect {
         .as_deref()
         .and_then(dialect::named)
         .unwrap_or_else(|| match Project::open(start) {
-            Ok(project) => dialect::for_templates(|name| project.template(name).is_some()),
+            Ok(project) => dialect::for_project(
+                |name| project.template(name).is_some(),
+                |headers| project.directory().join(INCLUDE_DIR).join(headers).is_dir(),
+            ),
             Err(_) => &dialect::BROMINE,
         })
 }

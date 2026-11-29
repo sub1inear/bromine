@@ -32,6 +32,7 @@ const PARENTHESIZED_EXPRESSION: &str = "parenthesized_expression";
 const COMMENT: &str = "comment";
 const DELAY_FUNCTION: &str = "delay";
 const NEGATE: &str = "-";
+const PLUS: &str = "+";
 const SCOPE: &str = "::";
 const MEMBER_ACCESS: &str = ".";
 const POINT_TYPE: &str = "Point";
@@ -504,8 +505,15 @@ impl Reader<'_> {
     }
 
     fn number(&self, node: Node) -> Option<f64> {
-        let text: String = self
-            .text(node)
+        let text = self.text(node);
+        if let Some(rest) = text.strip_prefix(NEGATE) {
+            return self.unsigned_number(rest).map(|value| -value);
+        }
+        self.unsigned_number(text.strip_prefix(PLUS).unwrap_or(text))
+    }
+
+    fn unsigned_number(&self, text: &str) -> Option<f64> {
+        let text: String = text
             .chars()
             .filter(|character| *character != DIGIT_SEPARATOR)
             .collect::<String>()
