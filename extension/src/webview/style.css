@@ -64,8 +64,36 @@ body.page-settings {
     margin-top: 6px;
 }
 
-.list {
-    margin-bottom: var(--gap);
+.project-picker {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: calc(100% + 8px);
+    min-height: 26px;
+    margin: 0 -4px;
+    padding: 0 4px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    font-family: inherit;
+    font-size: inherit;
+    text-align: left;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+}
+
+.project-picker:hover {
+    background: var(--vscode-list-hoverBackground);
+}
+
+.project-picker:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: -1px;
+}
+
+.project-picker .item-description {
+    flex: 1;
+    min-width: 0;
 }
 
 .card-header {
@@ -170,15 +198,6 @@ body.page-settings {
 
 .item:hover {
     background: var(--vscode-list-hoverBackground);
-}
-
-.item.selectable {
-    cursor: pointer;
-}
-
-.item.selected {
-    color: var(--vscode-list-activeSelectionForeground, inherit);
-    background: var(--vscode-list-inactiveSelectionBackground);
 }
 
 .item-label {

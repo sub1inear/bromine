@@ -64,29 +64,28 @@ function buildRows(project: ProjectView): HTMLElement[] {
   return [row("Built", ago(build.built)), row("Size", ...sizeText(build))];
 }
 
-function projectList(state: DashboardState): Child {
+function projectHeader(state: DashboardState, active: ProjectView): HTMLElement {
   if (state.projects.length < 2) {
-    return null;
+    return h(
+      "div",
+      { class: "card-header" },
+      icon("project"),
+      h("span", { class: "card-title", title: active.root }, active.name),
+    );
   }
   return h(
-    "div",
-    { class: "list" },
-    ...state.projects.map((project) => {
-      const active = project.root === state.active;
-      return h(
-        "div",
-        {
-          class: `item selectable${active ? " selected" : ""}`,
-          title: project.root,
-          onClick: () => {
-            run("bromine.selectProject", project.root);
-          },
-        },
-        icon(active ? "circle-filled" : "circle-outline"),
-        h("span", { class: "item-label" }, project.name),
-        h("span", { class: "item-description" }, project.folder),
-      );
-    }),
+    "button",
+    {
+      class: "project-picker",
+      title: `${active.root}\nSwitch between ${String(state.projects.length)} projects`,
+      onClick: () => {
+        run("bromine.selectProject");
+      },
+    },
+    icon("project"),
+    h("span", { class: "card-title" }, active.name),
+    h("span", { class: "item-description" }, active.folder),
+    icon("chevron-down"),
   );
 }
 
@@ -129,13 +128,7 @@ function projectPart(state: DashboardState): Child[] {
       { disabled: busy },
     );
   return [
-    projectList(state) ??
-      h(
-        "div",
-        { class: "card-header" },
-        icon("project"),
-        h("span", { class: "card-title", title: active.root }, active.name),
-      ),
+    projectHeader(state, active),
     busy
       ? button(
           "Cancel",

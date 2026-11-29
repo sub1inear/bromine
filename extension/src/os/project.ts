@@ -161,10 +161,14 @@ export class Projects implements vscode.Disposable {
       this.all.map((project) => ({
         label: project.name,
         description: vscode.workspace.asRelativePath(project.root),
-        ...(project === active ? { detail: "Active" } : {}),
+        ...(project === active ? { iconPath: new vscode.ThemeIcon("check"), picked: true } : {}),
         project,
       })),
-      { title: "Select Project", placeHolder: "Bromine OS commands use this project" },
+      {
+        title: "Select Project",
+        placeHolder: "Bromine OS commands use this project",
+        matchOnDescription: true,
+      },
     );
     if (picked) {
       await this.activate(picked.project.root.fsPath);
