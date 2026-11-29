@@ -65,6 +65,7 @@ function page(name, title) {
 `;
 }
 
+fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(`${DIST}/codicons`, { recursive: true });
 for (const [from, to] of CODICON_FILES) {
   fs.copyFileSync(`${CODICONS}/${from}`, `${DIST}/codicons/${to}`);
