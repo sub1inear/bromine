@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.3
+
+- Bromine Path can make a route without a project: pick Scratch in the route
+  list, or open Path with no route chosen. Pick a library, then copy the code
+  out or paste code in. The scratch code stays in VSCode and is never written
+  to your files.
+- When the workspace has several projects, the Project view shows one row for
+  the active project. Click it to pick another from a searchable list.
+- New projects show "Made with Bromine OS" on the brain.
+- Uses bromine 0.4.0.
+
 ## 0.1.2
 
 - The README says which editor title bar icons run and debug the sim.
