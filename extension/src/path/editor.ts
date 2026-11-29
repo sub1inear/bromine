@@ -175,7 +175,9 @@ export class PathEditor implements vscode.Disposable {
   }
 
   private enqueue(task: () => Promise<void>): void {
-    this.queue = this.queue.then(task);
+    this.queue = this.queue.then(task).catch((caught: unknown) => {
+      this.post({ type: "error", message: message(caught) });
+    });
   }
 
   private async create(uri: vscode.Uri, name: string): Promise<void> {
