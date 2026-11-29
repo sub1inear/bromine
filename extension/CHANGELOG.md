@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6
+
+- Bromine Sim runs on Intel Macs.
+- The sim core no longer needs AVX2, so it no longer stops with "illegal
+  instruction" on older CPUs.
+
 ## 0.1.5
 
 - A build writes `compile_commands.json` again from scratch when it is
