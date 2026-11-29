@@ -57,7 +57,7 @@ Fusion script that exports `robot.json` from a CAD model.
 To compile code only for the simulator or only for the robot, check the
 `BROMINE_SIM` macro.
 
-The simulator runs on Windows x64, Linux x64 and macOS on Apple silicon.
+The simulator runs on Windows x64, Linux x64 and macOS (Apple silicon and Intel).
 
 ### Controls
 
@@ -65,32 +65,32 @@ Bromine Sim accepts the keyboard and any gamepad, including VEX V5 controllers.
 
 #### Robot controls
 
-| V5 | Nintendo | Xbox | PlayStation | Keyboard |
-|----|----------|------|-------------|----------|
-| Left Stick | Left Stick | Left Stick | Left Stick | WASD |
-| Right Stick | Right Stick | Right Stick | Right Stick | IJKL |
-| D-Pad | D-Pad | D-Pad | D-Pad | Arrow Keys |
-| L1 | L | LB | L1 | Q |
-| L2 | ZL | LT | L2 | E |
-| R1 | R | RB | R1 | U |
-| R2 | ZR | RT | R2 | O |
-| A (right) | A | B | Circle | Z |
-| B (bottom) | B | A | Cross | X |
-| X (top) | X | Y | Triangle | C |
-| Y (left) | Y | X | Square | V |
-| Power | + / − | Menu / View | Options / Create | P |
+| V5          | Nintendo    | Xbox        | PlayStation      | Keyboard   |
+| ----------- | ----------- | ----------- | ---------------- | ---------- |
+| Left Stick  | Left Stick  | Left Stick  | Left Stick       | WASD       |
+| Right Stick | Right Stick | Right Stick | Right Stick      | IJKL       |
+| D-Pad       | D-Pad       | D-Pad       | D-Pad            | Arrow Keys |
+| L1          | L           | LB          | L1               | Q          |
+| L2          | ZL          | LT          | L2               | E          |
+| R1          | R           | RB          | R1               | U          |
+| R2          | ZR          | RT          | R2               | O          |
+| A (right)   | A           | B           | Circle           | Z          |
+| B (bottom)  | B           | A           | Cross            | X          |
+| X (top)     | X           | Y           | Triangle         | C          |
+| Y (left)    | Y           | X           | Square           | V          |
+| Power       | + / −       | Menu / View | Options / Create | P          |
 
 #### Simulator controls
 
-| Key | Action |
-|-----|--------|
-| Esc | Exit |
+| Key    | Action               |
+| ------ | -------------------- |
+| Esc    | Exit                 |
 | ` or ~ | Toggle debug overlay |
-| 1 | Practice (default) |
-| 2 | Match |
-| 3 | Driver skills |
-| 4 | Auton skills |
-| Space | Start |
+| 1      | Practice (default)   |
+| 2      | Match                |
+| 3      | Driver skills        |
+| 4      | Auton skills         |
+| Space  | Start                |
 
 The first controller found is the master controller and the second is the
 partner. Any others are ignored.

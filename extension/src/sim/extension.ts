@@ -298,6 +298,8 @@ function getZigUrl(version: string): string {
     return `https://ziglang.org/download/${version}/zig-x86_64-linux-${version}.tar.xz`;
   } else if (process.platform === "darwin" && process.arch === "arm64") {
     return `https://ziglang.org/download/${version}/zig-aarch64-macos-${version}.tar.xz`;
+  } else if (process.platform === "darwin" && process.arch === "x64") {
+    return `https://ziglang.org/download/${version}/zig-x86_64-macos-${version}.tar.xz`;
   } else {
     throw new Error(`Unsupported platform: ${process.platform}-${process.arch}`);
   }
@@ -308,7 +310,7 @@ function getNinjaUrl(version: string): string {
     return `https://github.com/ninja-build/ninja/releases/download/v${version}/ninja-win.zip`;
   } else if (process.platform === "linux" && process.arch === "x64") {
     return `https://github.com/ninja-build/ninja/releases/download/v${version}/ninja-linux.zip`;
-  } else if (process.platform === "darwin" && process.arch === "arm64") {
+  } else if (process.platform === "darwin") {
     return `https://github.com/ninja-build/ninja/releases/download/v${version}/ninja-mac.zip`;
   } else {
     throw new Error(`Unsupported platform: ${process.platform}-${process.arch}`);
@@ -321,6 +323,8 @@ function getBromineSimCoreAssetName(): string {
     return "bromine-sim-linux-x64.tar.gz";
   } else if (process.platform === "darwin" && process.arch === "arm64") {
     return "bromine-sim-macos-arm64.tar.gz";
+  } else if (process.platform === "darwin" && process.arch === "x64") {
+    return "bromine-sim-macos-x64.tar.gz";
   } else {
     throw new Error(`Unsupported platform: ${process.platform}-${process.arch}`);
   }
