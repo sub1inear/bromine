@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.5
+
+- A build writes `compile_commands.json` again from scratch when it is
+  missing or older than the project's kernel, templates or makefiles, so
+  clangd stops using PROS flags after a kernel switch.
+- Switching a project to the Bromine OS kernel builds it afterwards.
+- Deleting `compile_commands.json` brings back the prompt to build.
+- Uses bromine 0.4.2.
+
 ## 0.1.4
 
 - Path's library and export lists and the README call the robot library
