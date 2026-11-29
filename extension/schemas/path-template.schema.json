@@ -1,0 +1,73 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Bromine Path route template",
+    "description": "Code Bromine Path writes for each motion when it exports a route.",
+    "type": "object",
+    "additionalProperties": false,
+    "definitions": {
+        "line": {
+            "type": "string",
+            "description": "Code for this motion. ${async} is true or false."
+        }
+    },
+    "properties": {
+        "$schema": { "type": "string" },
+        "decimals": {
+            "description": "Maximum decimal places in numbers. Trailing zeros are dropped.",
+            "type": "integer",
+            "minimum": 0,
+            "default": 3
+        },
+        "motions": {
+            "description": "Code per motion. A motion that is not listed is copied as written, unless Path can turn it into one that is (for example turnBy into turnToAngle).",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "setPose": {
+                    "$ref": "#/definitions/line",
+                    "markdownDescription": "Set the robot's pose. Placeholders: `${x}`, `${y}`, `${heading}`, `${async}`."
+                },
+                "moveToPoint": {
+                    "$ref": "#/definitions/line",
+                    "markdownDescription": "Drive to a point. Placeholders: `${x}`, `${y}`, `${async}`."
+                },
+                "moveToPose": {
+                    "$ref": "#/definitions/line",
+                    "markdownDescription": "Drive to a pose. Placeholders: `${x}`, `${y}`, `${heading}`, `${async}`."
+                },
+                "turnToAngle": {
+                    "$ref": "#/definitions/line",
+                    "markdownDescription": "Turn to a heading. Placeholders: `${heading}`, `${async}`."
+                },
+                "turnToPoint": {
+                    "$ref": "#/definitions/line",
+                    "markdownDescription": "Turn to face a point. Placeholders: `${x}`, `${y}`, `${async}`."
+                },
+                "turnBy": {
+                    "$ref": "#/definitions/line",
+                    "markdownDescription": "Turn by an angle. Placeholders: `${angle}`, `${async}`."
+                },
+                "swingToAngle": {
+                    "$ref": "#/definitions/line",
+                    "markdownDescription": "Swing to a heading on one side. Placeholders: `${heading}`, `${side}`, `${async}`."
+                },
+                "swingToPoint": {
+                    "$ref": "#/definitions/line",
+                    "markdownDescription": "Swing to face a point. Placeholders: `${x}`, `${y}`, `${side}`, `${async}`."
+                },
+                "swingBy": {
+                    "$ref": "#/definitions/line",
+                    "markdownDescription": "Swing by an angle. Placeholders: `${angle}`, `${side}`, `${async}`."
+                },
+                "driveBy": {
+                    "$ref": "#/definitions/line",
+                    "markdownDescription": "Drive straight by a distance. Placeholders: `${distance}`, `${async}`."
+                }
+            }
+        },
+        "marker": {
+            "markdownDescription": "Code for every other statement in the route, with `${code}` for the statement. Leave out to copy statements as written, or set to an empty string to drop them.",
+            "type": "string"
+        }
+    }
+}

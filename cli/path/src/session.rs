@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use crate::create::{self, NewRoute};
 use crate::dialect::Dialect;
 use crate::edit::{self, Edit, TextEdit};
+use crate::export::{self, Output};
 use crate::model::Route;
 use crate::parse;
 
@@ -42,6 +43,12 @@ enum Request {
         #[serde(flatten)]
         route: NewRoute,
     },
+    Export {
+        file: PathBuf,
+        text: String,
+        name: String,
+        to: String,
+    },
 }
 
 impl Request {
@@ -50,7 +57,8 @@ impl Request {
             Request::Routes { file, .. }
             | Request::Route { file, .. }
             | Request::Edit { file, .. }
-            | Request::Create { file, .. } => file,
+            | Request::Create { file, .. }
+            | Request::Export { file, .. } => file,
         }
     }
 }
@@ -94,6 +102,19 @@ fn handle(request: Request, dialect_for: &dyn Fn(&Path) -> &'static Dialect) -> 
             let updated = edit::apply_edits(&text, &edits);
             let route = find_route(&updated, &file, route.name.trim(), dialect).ok();
             Ok(serde_json::to_value(EditResult { edits, route })?)
+        }
+        Request::Export {
+            file,
+            text,
+            name,
+            to,
+        } => {
+            let route = find_route(&text, &file, &name, dialect)?;
+            let base = file.parent().unwrap_or(Path::new(""));
+            let output = Output::resolve(&to, base)?;
+            Ok(serde_json::to_value(export::export(
+                &text, &route, &output,
+            ))?)
         }
     }
 }

@@ -147,3 +147,8 @@ a:hover,
 .icon-button:hover:not(:disabled) {
     background: var(--vscode-toolbar-hoverBackground);
 }
+
+.icon-button.active {
+    color: var(--vscode-inputOption-activeForeground);
+    background: var(--vscode-inputOption-activeBackground);
+}

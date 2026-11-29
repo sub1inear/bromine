@@ -8,6 +8,7 @@ pub mod create;
 pub mod dialect;
 pub mod discover;
 pub mod edit;
+pub mod export;
 pub mod host;
 pub mod model;
 pub mod parse;

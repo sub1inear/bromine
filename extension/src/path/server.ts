@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import type { Edit, EditResult, Route } from "../../../ui/path/protocol";
+import type { Edit, EditResult, ExportResult, Route } from "../../../ui/path/protocol";
 import type { Cli, Session } from "../shared/cli";
 
 const SERVE_ARGS = ["path", "serve", "--stdio"];
@@ -53,6 +53,10 @@ export class PathServer implements vscode.Disposable {
 
   create(file: string, text: string, name: string): Promise<EditResult> {
     return this.request("create", { file, text, name }) as Promise<EditResult>;
+  }
+
+  export(file: string, text: string, name: string, to: string): Promise<ExportResult> {
+    return this.request("export", { file, text, name, to }) as Promise<ExportResult>;
   }
 
   dispose(): void {

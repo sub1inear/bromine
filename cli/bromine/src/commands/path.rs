@@ -4,25 +4,40 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
+use std::fs;
 use std::io::{self, BufRead, Write};
 use std::path::Path;
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
+use bromine_path::discover::Listing;
+use bromine_path::host::{self, ExportTarget};
 use bromine_path::model::Target;
-use bromine_path::{Dialect, Item, Route, dialect, discover, session};
+use bromine_path::{Dialect, Item, Route, dialect, discover, export, session};
 use bromine_project::Project;
+use serde::Serialize;
 
-use crate::cli::{DialectArg, PathCommand, PathListArgs, PathServeArgs, PathShowArgs};
+use crate::cli::{
+    DialectArg, PathCommand, PathExportArgs, PathListArgs, PathServeArgs, PathShowArgs,
+};
 use crate::output::{Output, table};
 
 const LIST_KIND: &str = "path-list";
 const SHOW_KIND: &str = "path-show";
+const EXPORT_KIND: &str = "path-export";
+
+#[derive(Serialize)]
+struct ListResult {
+    #[serde(flatten)]
+    listing: Listing,
+    exports: Vec<ExportTarget>,
+}
 
 pub fn run(command: PathCommand, out: &Output) -> Result<()> {
     match command {
         PathCommand::List(args) => list(args, out),
         PathCommand::Show(args) => show(args, out),
         PathCommand::Serve(args) => serve(args),
+        PathCommand::Export(args) => export(args, out),
     }
 }
 
@@ -67,25 +82,65 @@ fn describe_target(target: Option<&Target>) -> String {
     }
 }
 
-fn show(args: PathShowArgs, out: &Output) -> Result<()> {
-    let project = std::path::absolute(&args.project.project)?;
-    let routes: Vec<Route> = discover::routes(&project, route_dialect(&args.dialect, &project))?
+fn unique_route(project: &Path, dialect: &'static Dialect, name: &str) -> Result<Route> {
+    let mut routes: Vec<Route> = discover::routes(project, dialect)?
         .into_iter()
-        .filter(|route| route.name == args.route)
+        .filter(|route| route.name == name)
         .collect();
-    let route = match routes.as_slice() {
-        [route] => route,
-        [] => bail!("no route named {}", args.route),
+    match routes.len() {
+        1 => Ok(routes.remove(0)),
+        0 => bail!("no route named {name}"),
         _ => bail!(
-            "{} is defined in more than one place: {}",
-            args.route,
+            "{name} is defined in more than one place: {}",
             routes
                 .iter()
                 .map(|route| format!("{}:{}", route.file.display(), route.range.line))
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
-    };
+    }
+}
+
+fn export(args: PathExportArgs, out: &Output) -> Result<()> {
+    let project = std::path::absolute(&args.project.project)?;
+    let route = unique_route(
+        &project,
+        route_dialect(&args.dialect, &project),
+        &args.route,
+    )?;
+    let file = project.join(&route.file);
+    let text = fs::read_to_string(&file).with_context(|| format!("reading {}", file.display()))?;
+    let output = export::Output::resolve(&args.to, &std::env::current_dir()?)?;
+    let exported = export::export(&text, &route, &output);
+    if !exported.unconverted.is_empty() {
+        let (noun, verb) = if exported.unconverted.len() == 1 {
+            ("segment", "is")
+        } else {
+            ("segments", "are")
+        };
+        out.warn(&format!(
+            "{} has no matching call, so {noun} {} {verb} copied unchanged",
+            args.to,
+            exported
+                .unconverted
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    out.result(EXPORT_KIND, &exported, || exported.code.clone());
+    Ok(())
+}
+
+fn show(args: PathShowArgs, out: &Output) -> Result<()> {
+    let project = std::path::absolute(&args.project.project)?;
+    let route = unique_route(
+        &project,
+        route_dialect(&args.dialect, &project),
+        &args.route,
+    )?;
+    let route = &route;
     out.result(SHOW_KIND, route, || {
         let mut lines = vec![format!(
             "{} ({}:{})",
@@ -119,7 +174,12 @@ fn show(args: PathShowArgs, out: &Output) -> Result<()> {
 fn list(args: PathListArgs, out: &Output) -> Result<()> {
     let project = std::path::absolute(&args.project.project)?;
     let listing = discover::listing(&project, route_dialect(&args.dialect, &project))?;
-    out.result(LIST_KIND, &listing, || {
+    let result = ListResult {
+        exports: host::export_targets(&project, &listing.templates),
+        listing,
+    };
+    out.result(LIST_KIND, &result, || {
+        let listing = &result.listing;
         if listing.routes.is_empty() {
             return "No routes found".to_owned();
         }

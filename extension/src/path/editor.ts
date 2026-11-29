@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import type { Edit, FromPath, Route, TextEdit, ToPath } from "../../../ui/path/protocol";
 import { UiPanel } from "../shared/uiPanel";
-import type { RouteIndex } from "./index";
+import type { RouteIndex, RouteList } from "./index";
 import type { PathServer } from "./server";
 
 const SYNC_DELAY_MS = 150;
@@ -11,7 +11,12 @@ interface Target {
   readonly name: string;
 }
 
-const FROM_PATH_TYPES = new Set<unknown>(["edit", "open", "create"]);
+const FROM_PATH_TYPES = new Set<unknown>(["edit", "open", "create", "export", "insert"]);
+const FILE_SCHEME = "file";
+const LINE_PATTERN = /\r?\n/;
+const CRLF = "\r\n";
+const LF = "\n";
+const LEADING_WHITESPACE = /^\s*/;
 
 function isFromPath(value: unknown): value is FromPath {
   return (
@@ -37,6 +42,7 @@ export class PathEditor implements vscode.Disposable {
   private generation = 0;
   private timer: NodeJS.Timeout | undefined;
   private queue: Promise<void> = Promise.resolve();
+  private lastEditor: vscode.TextEditor | undefined = vscode.window.activeTextEditor;
   private readonly subscriptions: vscode.Disposable[] = [];
 
   constructor(
@@ -51,7 +57,12 @@ export class PathEditor implements vscode.Disposable {
         }
       }),
       index.onDidChange((list) => {
-        this.post({ type: "routes", routes: list.routes, files: list.files });
+        this.postRoutes(list);
+      }),
+      vscode.window.onDidChangeActiveTextEditor((editor) => {
+        if (editor?.document.uri.scheme === FILE_SCHEME) {
+          this.lastEditor = editor;
+        }
       }),
     );
   }
@@ -94,9 +105,12 @@ export class PathEditor implements vscode.Disposable {
         this.index.stop();
       }
     });
-    const list = this.index.list;
-    this.post({ type: "routes", routes: list.routes, files: list.files });
+    this.postRoutes(this.index.list);
     this.index.start();
+  }
+
+  private postRoutes(list: RouteList): void {
+    this.post({ type: "routes", routes: list.routes, files: list.files, exports: list.exports });
   }
 
   private receive(message: FromPath): void {
@@ -109,6 +123,12 @@ export class PathEditor implements vscode.Disposable {
         break;
       case "create":
         this.enqueue(() => this.create(vscode.Uri.file(message.file), message.name));
+        break;
+      case "export":
+        void this.export(message.to);
+        break;
+      case "insert":
+        void this.insert(message.code);
         break;
       case "undo":
       case "redo":
@@ -211,5 +231,50 @@ export class PathEditor implements vscode.Disposable {
       error = message(caught);
     }
     await this.sync(error);
+  }
+
+  private async export(to: string): Promise<void> {
+    const target = this.target;
+    if (!target) {
+      return;
+    }
+    try {
+      const document = await vscode.workspace.openTextDocument(target.uri);
+      const result = await this.server.export(
+        target.uri.fsPath,
+        document.getText(),
+        target.name,
+        to,
+      );
+      this.post({ type: "exported", to, insert: true, ...result });
+    } catch (caught) {
+      this.post({ type: "error", message: message(caught) });
+    }
+  }
+
+  private insertionEditor(): vscode.TextEditor | undefined {
+    const visible = vscode.window.visibleTextEditors;
+    if (this.lastEditor && visible.includes(this.lastEditor)) {
+      return this.lastEditor;
+    }
+    return visible.find((editor) => this.isTarget(editor.document.uri));
+  }
+
+  private async insert(code: string): Promise<void> {
+    const target = this.target;
+    const editor =
+      this.insertionEditor() ??
+      (target ? await vscode.window.showTextDocument(target.uri, { preview: false }) : undefined);
+    if (!editor) {
+      return;
+    }
+    const line = editor.document.lineAt(editor.selection.active.line).text;
+    const indent = LEADING_WHITESPACE.exec(line)?.[0] ?? "";
+    const lineBreak = editor.document.eol === vscode.EndOfLine.CRLF ? CRLF : LF;
+    const text = code.split(LINE_PATTERN).join(`${lineBreak}${indent}`);
+    await editor.edit((builder) => {
+      builder.replace(editor.selection, text);
+    });
+    await vscode.window.showTextDocument(editor.document, editor.viewColumn);
   }
 }

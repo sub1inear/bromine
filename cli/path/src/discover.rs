@@ -11,6 +11,7 @@ use anyhow::{Context, Result};
 use serde::Serialize;
 
 use crate::dialect::Dialect;
+use crate::export::TEMPLATE_SUFFIX;
 use crate::model::Route;
 use crate::parse;
 
@@ -41,7 +42,20 @@ fn is_skipped(name: &str) -> bool {
     name.starts_with(HIDDEN_PREFIX) || SKIPPED_DIRECTORIES.contains(&name)
 }
 
-fn source_files(directory: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
+pub fn is_template(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| {
+            name.len() > TEMPLATE_SUFFIX.len()
+                && name.to_ascii_lowercase().ends_with(TEMPLATE_SUFFIX)
+        })
+}
+
+fn matching_files(
+    directory: &Path,
+    wanted: fn(&Path) -> bool,
+    files: &mut Vec<PathBuf>,
+) -> Result<()> {
     let entries =
         fs::read_dir(directory).with_context(|| format!("reading {}", directory.display()))?;
     for entry in entries {
@@ -50,20 +64,28 @@ fn source_files(directory: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
         let name = entry.file_name();
         if entry.file_type()?.is_dir() {
             if !is_skipped(&name.to_string_lossy()) {
-                source_files(&path, files)?;
+                matching_files(&path, wanted, files)?;
             }
-        } else if is_source(&path) {
+        } else if wanted(&path) {
             files.push(path);
         }
     }
     Ok(())
 }
 
-pub fn sources(project: &Path) -> Result<Vec<PathBuf>> {
+fn find(project: &Path, wanted: fn(&Path) -> bool) -> Result<Vec<PathBuf>> {
     let mut files = Vec::new();
-    source_files(project, &mut files)?;
+    matching_files(project, wanted, &mut files)?;
     files.sort();
     Ok(files)
+}
+
+pub fn sources(project: &Path) -> Result<Vec<PathBuf>> {
+    find(project, is_source)
+}
+
+pub fn templates(project: &Path) -> Result<Vec<PathBuf>> {
+    find(project, is_template)
 }
 
 pub fn routes(project: &Path, dialect: &Dialect) -> Result<Vec<Route>> {
@@ -91,6 +113,13 @@ pub struct RouteSummary {
 pub struct Listing {
     pub routes: Vec<RouteSummary>,
     pub files: Vec<PathBuf>,
+    pub templates: Vec<PathBuf>,
+}
+
+fn relative(project: &Path, file: PathBuf) -> PathBuf {
+    file.strip_prefix(project)
+        .map(Path::to_path_buf)
+        .unwrap_or(file)
 }
 
 pub fn listing(project: &Path, dialect: &Dialect) -> Result<Listing> {
@@ -107,11 +136,15 @@ pub fn listing(project: &Path, dialect: &Dialect) -> Result<Listing> {
     let files = sources(project)?
         .into_iter()
         .filter(|file| is_implementation(file))
-        .map(|file| {
-            file.strip_prefix(project)
-                .map(Path::to_path_buf)
-                .unwrap_or(file)
-        })
+        .map(|file| relative(project, file))
         .collect();
-    Ok(Listing { routes, files })
+    let templates = templates(project)?
+        .into_iter()
+        .map(|file| relative(project, file))
+        .collect();
+    Ok(Listing {
+        routes,
+        files,
+        templates,
+    })
 }

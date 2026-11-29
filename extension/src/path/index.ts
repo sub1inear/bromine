@@ -1,6 +1,6 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
-import type { RouteEntry, SourceFile } from "../../../ui/path/protocol";
+import type { ExportTarget, RouteEntry, SourceFile } from "../../../ui/path/protocol";
 import type { Projects } from "../os/project";
 import type { Cli } from "../shared/cli";
 import type { PathServer } from "./server";
@@ -10,6 +10,7 @@ export const SOURCE_LANGUAGES = ["c", "cpp"];
 const LIST_ARGS = ["path", "list", "--project"];
 const LIST_KIND = "path-list";
 const SOURCE_GLOB = "**/*.{cpp,cc,cxx,hpp,hh,hxx,h}";
+const TEMPLATE_GLOB = "**/*.path-template.json";
 const OVERLAY_DELAY_MS = 300;
 
 interface Summary {
@@ -21,18 +22,20 @@ interface Summary {
 interface Listing {
   readonly routes: readonly Summary[];
   readonly files: readonly string[];
+  readonly exports: readonly ExportTarget[];
 }
 
 export interface RouteList {
   readonly routes: readonly RouteEntry[];
   readonly files: readonly SourceFile[];
+  readonly exports: readonly ExportTarget[];
 }
 
 interface DiskList extends RouteList {
   readonly root: string;
 }
 
-const EMPTY: RouteList = { routes: [], files: [] };
+const EMPTY: RouteList = { routes: [], files: [], exports: [] };
 
 function fileKey(file: string): string {
   return vscode.Uri.file(file).toString();
@@ -50,7 +53,9 @@ function isListing(value: unknown): value is Listing {
     "routes" in value &&
     Array.isArray(value.routes) &&
     "files" in value &&
-    Array.isArray(value.files)
+    Array.isArray(value.files) &&
+    "exports" in value &&
+    Array.isArray(value.exports)
   );
 }
 
@@ -71,16 +76,17 @@ export class RouteIndex implements vscode.Disposable {
     private readonly server: PathServer,
     private readonly log: vscode.LogOutputChannel,
   ) {
-    const watcher = vscode.workspace.createFileSystemWatcher(SOURCE_GLOB, false, true, false);
+    const watchers = [SOURCE_GLOB, TEMPLATE_GLOB].map((glob) =>
+      vscode.workspace.createFileSystemWatcher(glob, false, true, false),
+    );
     const reload = (): void => {
       if (this.watching) {
         void this.refresh(true);
       }
     };
     this.subscriptions.push(
-      watcher,
-      watcher.onDidCreate(reload),
-      watcher.onDidDelete(reload),
+      ...watchers,
+      ...watchers.flatMap((watcher) => [watcher.onDidCreate(reload), watcher.onDidDelete(reload)]),
       projects.onDidChange(reload),
       vscode.workspace.onDidSaveTextDocument((document) => {
         if (this.isSource(document)) {
@@ -176,6 +182,7 @@ export class RouteIndex implements vscode.Disposable {
         line: route.line,
       })),
       files: listing.files.map((file) => ({ file: path.join(root, file), label: file })),
+      exports: listing.exports,
     };
   }
 
@@ -201,6 +208,6 @@ export class RouteIndex implements vscode.Disposable {
         routes.map((route) => ({ name: route.name, file, label, line: route.range.line })),
       );
     }
-    return { routes: [...byFile.values()].flat(), files: disk.files };
+    return { routes: [...byFile.values()].flat(), files: disk.files, exports: disk.exports };
   }
 }

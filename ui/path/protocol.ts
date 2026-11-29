@@ -119,6 +119,16 @@ export interface SourceFile {
   readonly label: string;
 }
 
+export interface ExportTarget {
+  readonly to: string;
+  readonly label: string;
+}
+
+export interface ExportResult {
+  readonly code: string;
+  readonly unconverted: readonly number[];
+}
+
 export type ToPath =
   | {
       readonly type: "route";
@@ -131,7 +141,13 @@ export type ToPath =
       readonly type: "routes";
       readonly routes: readonly RouteEntry[];
       readonly files: readonly SourceFile[];
+      readonly exports: readonly ExportTarget[];
     }
+  | ({
+      readonly type: "exported";
+      readonly to: string;
+      readonly insert: boolean;
+    } & ExportResult)
   | { readonly type: "history"; readonly canUndo: boolean; readonly canRedo: boolean }
   | { readonly type: "error"; readonly message: string };
 
@@ -139,5 +155,7 @@ export type FromPath =
   | { readonly type: "edit"; readonly edit: Edit }
   | { readonly type: "open"; readonly file: string; readonly name: string }
   | { readonly type: "create"; readonly file: string; readonly name: string }
+  | { readonly type: "export"; readonly to: string }
+  | { readonly type: "insert"; readonly code: string }
   | { readonly type: "undo" }
   | { readonly type: "redo" };

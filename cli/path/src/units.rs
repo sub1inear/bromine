@@ -15,7 +15,7 @@ const INCHES_PER_CENTIMETER: f64 = 1.0 / 2.54;
 const INCHES_PER_MILLIMETER: f64 = 1.0 / 25.4;
 const DEGREES_PER_RADIAN: f64 = 180.0 / PI;
 const DEGREES_PER_REVOLUTION: f64 = 360.0;
-const LITERAL_DECIMALS: usize = 3;
+pub(crate) const LITERAL_DECIMALS: usize = 3;
 const NEGATIVE_ZERO: &str = "-0";
 const ZERO: &str = "0";
 const SUFFIX_PREFIX: char = '_';
@@ -94,10 +94,22 @@ fn factor(units: &[(&str, f64)], unit: &str) -> f64 {
         .map_or(1.0, |(_, factor)| *factor)
 }
 
+pub(crate) fn number(value: f64, decimals: usize) -> String {
+    let text = format!("{value:.decimals$}");
+    let text = if text.contains('.') {
+        text.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        &text
+    };
+    if text == NEGATIVE_ZERO {
+        ZERO.to_owned()
+    } else {
+        text.to_owned()
+    }
+}
+
 fn literal(value: f64, unit: &str) -> String {
-    let text = format!("{value:.LITERAL_DECIMALS$}");
-    let text = text.trim_end_matches('0').trim_end_matches('.');
-    let text = if text == NEGATIVE_ZERO { ZERO } else { text };
+    let text = number(value, LITERAL_DECIMALS);
     if unit.is_empty() {
         text.to_owned()
     } else {

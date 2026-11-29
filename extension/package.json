@@ -678,6 +678,10 @@
       {
         "fileMatch": "**/robot.json",
         "url": "./schemas/robot.schema.json"
+      },
+      {
+        "fileMatch": "**/*.path-template.json",
+        "url": "./schemas/path-template.schema.json"
       }
     ]
   },

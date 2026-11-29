@@ -4,6 +4,7 @@ import { h, iconButton } from "../shared/dom";
 import { FieldView } from "../shared/field/view";
 import { DEFAULT_UNITS, formatLength } from "../shared/units";
 import { RouteCanvas } from "./canvas";
+import { ExportPanel } from "./export";
 import { SegmentList } from "./list";
 import { RoutePicker } from "./picker";
 import type { Edit, FromPath, Route, ToPath } from "./protocol";
@@ -16,6 +17,7 @@ const EDITABLE_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 const UNDO_KEY = "z";
 const REDO_KEY = "y";
 const DISCONNECTED_TEXT = "Disconnected from bromine ui";
+const EXPORT_TARGET_KEY = "exportTarget";
 
 const { body, host } = startApp({ app: "path", title: "Bromine Path", icon: "milestone" });
 const field = new FieldView(DEFAULT_FIELD);
@@ -63,7 +65,23 @@ for (const historyButton of [undoButton, redoButton]) {
   historyButton.disabled = true;
   historyButton.classList.add("hidden");
 }
-picker.toolbar.append(undoButton, redoButton);
+const savedTarget = host.loadState(EXPORT_TARGET_KEY);
+const exporter = new ExportPanel(
+  {
+    export: (to) => {
+      post({ type: "export", to });
+    },
+    insert: (code) => {
+      post({ type: "insert", code });
+    },
+    choose: (to) => {
+      host.saveState(EXPORT_TARGET_KEY, to);
+    },
+  },
+  typeof savedTarget === "string" ? savedTarget : null,
+);
+picker.toolbar.append(exporter.toggle, undoButton, redoButton);
+picker.element.append(exporter.element);
 
 function setHistory(canUndo: boolean, canRedo: boolean): void {
   hasHistory = true;
@@ -83,6 +101,10 @@ function receive(message: ToPath): void {
   switch (message.type) {
     case "routes":
       picker.setRoutes(message.routes, message.files);
+      exporter.setTargets(message.exports);
+      return;
+    case "exported":
+      exporter.show(message);
       return;
     case "history":
       setHistory(message.canUndo, message.canRedo);
@@ -103,6 +125,7 @@ function receive(message: ToPath): void {
     canvas.setRoute(route);
     list.setRoute(route);
     select(selected);
+    exporter.refresh();
   }
   title.textContent = message.name;
   problem.textContent = message.error ?? "";

@@ -210,6 +210,24 @@ pub enum PathCommand {
     Show(PathShowArgs),
     #[command(about = "Answer route requests from a host, one JSON object per line")]
     Serve(PathServeArgs),
+    #[command(about = "Print a route as code for another library or a route template")]
+    Export(PathExportArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct PathExportArgs {
+    #[arg(help = "Route function name")]
+    pub route: String,
+    #[arg(
+        long,
+        value_name = "LIBRARY|FILE",
+        help = "bromine, lemlib, ez, or a .path-template.json file"
+    )]
+    pub to: String,
+    #[command(flatten)]
+    pub project: ProjectArg,
+    #[command(flatten)]
+    pub dialect: DialectArg,
 }
 
 fn dialect_names() -> PossibleValuesParser {

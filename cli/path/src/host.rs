@@ -12,9 +12,10 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
 use crate::create::{self, NewRoute};
-use crate::dialect::Dialect;
+use crate::dialect::{self, DIALECTS, Dialect};
 use crate::discover::{self, Listing};
 use crate::edit::{self, Edit};
+use crate::export::{self, Exported, Output};
 use crate::model::Route;
 use crate::session::find_route;
 
@@ -31,6 +32,7 @@ enum FromPath {
     Edit { edit: Edit },
     Open { file: PathBuf, name: String },
     Create { file: PathBuf, name: String },
+    Export { to: String },
     Undo,
     Redo,
 }
@@ -50,6 +52,26 @@ struct SourceFile {
 }
 
 #[derive(Serialize)]
+pub struct ExportTarget {
+    pub to: String,
+    pub label: String,
+}
+
+pub fn export_targets(project: &Path, templates: &[PathBuf]) -> Vec<ExportTarget> {
+    DIALECTS
+        .iter()
+        .map(|dialect| ExportTarget {
+            to: dialect.name.to_owned(),
+            label: dialect.template.to_owned(),
+        })
+        .chain(templates.iter().map(|template| ExportTarget {
+            to: project.join(template).to_string_lossy().into_owned(),
+            label: template.to_string_lossy().into_owned(),
+        }))
+        .collect()
+}
+
+#[derive(Serialize)]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
@@ -65,6 +87,13 @@ enum ToPath {
     Routes {
         routes: Vec<RouteEntry>,
         files: Vec<SourceFile>,
+        exports: Vec<ExportTarget>,
+    },
+    Exported {
+        to: String,
+        code: String,
+        unconverted: Vec<usize>,
+        insert: bool,
     },
     History {
         can_undo: bool,
@@ -123,6 +152,7 @@ fn stamps(project: &Path) -> Vec<Stamp> {
     discover::sources(project)
         .unwrap_or_default()
         .into_iter()
+        .chain(discover::templates(project).unwrap_or_default())
         .map(|file| {
             let metadata = fs::metadata(&file).ok();
             let modified = metadata
@@ -165,6 +195,7 @@ impl PathHost {
             Ok(FromPath::Edit { edit }) => self.edit(&mut out, &edit),
             Ok(FromPath::Open { file, name }) => self.open(&mut out, &file, name),
             Ok(FromPath::Create { file, name }) => self.create(&mut out, &file, &name),
+            Ok(FromPath::Export { to }) => self.export(&mut out, to),
             Ok(FromPath::Undo) => self.step(&mut out, Step::Undo),
             Ok(FromPath::Redo) => self.step(&mut out, Step::Redo),
             Err(error) => Self::send(
@@ -286,6 +317,47 @@ impl PathHost {
                     label: file,
                 })
                 .collect(),
+            exports: export_targets(&self.project, &listing.templates),
+        }
+    }
+
+    fn output(&self, to: &str) -> Result<Output> {
+        if let Some(dialect) = dialect::named(to) {
+            return Ok(Output::Dialect(dialect));
+        }
+        let file = self.project.join(to);
+        let canonical =
+            fs::canonicalize(&file).with_context(|| format!("cannot open {}", file.display()))?;
+        if !canonical.starts_with(&self.root) || !discover::is_template(&canonical) {
+            bail!("{} is not a route template in the project", file.display());
+        }
+        Output::resolve(to, &self.project)
+    }
+
+    fn try_export(&self, to: &str) -> Result<Exported> {
+        let target = self.target.as_ref().context("no route is open")?;
+        let text = read(&target.file)?;
+        let route = find_route(&text, &target.file, &target.name, self.dialect)?;
+        Ok(export::export(&text, &route, &self.output(to)?))
+    }
+
+    fn export(&self, out: &mut Vec<String>, to: String) {
+        match self.try_export(&to) {
+            Ok(exported) => Self::send(
+                out,
+                &ToPath::Exported {
+                    to,
+                    code: exported.code,
+                    unconverted: exported.unconverted,
+                    insert: false,
+                },
+            ),
+            Err(error) => Self::send(
+                out,
+                &ToPath::Error {
+                    message: describe(&error),
+                },
+            ),
         }
     }
 

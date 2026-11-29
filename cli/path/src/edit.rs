@@ -173,6 +173,7 @@ pub fn edit(source: &str, dialect: &Dialect, route: &Route, edit: &Edit) -> Resu
     }
 }
 
+#[derive(Debug, Clone, Copy)]
 pub(crate) struct NewMotion {
     pub kind: MotionKind,
     pub asynchronous: bool,

@@ -88,6 +88,34 @@ body {
     max-width: 240px;
 }
 
+.export-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-bottom: 6px;
+}
+
+.export-panel.hidden {
+    display: none;
+}
+
+.export-code {
+    margin: 0 var(--gap);
+    width: auto;
+    resize: vertical;
+    font-family: var(--vscode-editor-font-family);
+    font-size: var(--vscode-editor-font-size);
+    white-space: pre;
+}
+
+.export-note {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .route-select {
     max-width: 320px;
     font-family: var(--vscode-editor-font-family);
