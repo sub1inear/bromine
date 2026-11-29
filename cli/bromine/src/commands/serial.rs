@@ -95,13 +95,13 @@ pub fn resolve_v5_port(
         [] => {
             if !quiet {
                 out.error(
-                    "No v5 ports were found! If you think you have a v5 plugged in, run this command again with the --debug flag",
+                    "No V5 ports found. If a V5 is plugged in, run the command again with --debug.",
                 );
             }
             Ok(None)
         }
         [only] => {
-            out.info(&format!("Automatically selected {}", only.device));
+            out.info(&format!("Using {}, the only V5 port found", only.device));
             Ok(Some(ResolvedPort {
                 name: only.device.clone(),
                 controller: kind == PortKind::User && only.is_controller(),
