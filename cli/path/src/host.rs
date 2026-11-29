@@ -20,6 +20,7 @@ use crate::model::Route;
 use crate::session::find_route;
 
 const HISTORY_LIMIT: usize = 100;
+const TEMPORARY_SUFFIX: &str = ".bromine-path.tmp";
 const LISTING_INTERVAL: Duration = Duration::from_secs(2);
 const CHANGED_SINCE_READ: &str =
     "the file changed on disk since it was read, so the route was reloaded";
@@ -145,7 +146,14 @@ fn read(file: &Path) -> Result<String> {
 }
 
 fn write(file: &Path, text: &str) -> Result<()> {
-    fs::write(file, text).with_context(|| format!("cannot write {}", file.display()))
+    let mut temporary = file.as_os_str().to_os_string();
+    temporary.push(TEMPORARY_SUFFIX);
+    let temporary = PathBuf::from(temporary);
+    fs::write(&temporary, text).with_context(|| format!("cannot write {}", file.display()))?;
+    fs::rename(&temporary, file).map_err(|error| {
+        fs::remove_file(&temporary).ok();
+        anyhow::Error::new(error).context(format!("cannot write {}", file.display()))
+    })
 }
 
 fn stamps(project: &Path) -> Vec<Stamp> {
