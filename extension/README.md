@@ -1,8 +1,9 @@
 # Bromine
 
-Build, upload and simulate PROS projects for the VEX V5. Bromine OS is a
-rewritten PROS kernel and command line, and Bromine Sim runs your project on
-your computer instead of a brain. The extension is in preview.
+Build, upload and simulate PROS projects for the VEX V5, and edit autonomous
+routes on the field. Bromine OS is a rewritten PROS kernel and command line,
+Bromine Sim runs your project on your computer instead of a brain, and Bromine
+Path writes routes into your code. The extension is in preview.
 
 ## Bromine OS
 
@@ -57,7 +58,7 @@ The simulator runs on Windows x64, Linux x64 and macOS on Apple silicon.
 
 ### Controls
 
-Bromine Sim accepts any gamepad or the keyboard, including VEX V5 controllers.
+Bromine Sim accepts the keyboard and any gamepad, including VEX V5 controllers.
 
 #### Robot controls
 
@@ -93,6 +94,36 @@ partner. Any others are ignored.
 
 User code cannot be restarted, so there is no restart key. Exit and launch
 the simulator again instead.
+
+## Bromine Path
+
+Bromine Path edits autonomous routes on a picture of the field. A route is a
+function in your project whose body calls motion functions such as
+`chassis.moveTo(...)`. Path reads bromine-lib, LemLib and EZ-Template calls
+and picks the library from the templates installed in the project.
+
+Run Open Path, or click Open in Bromine Path above a route function, then pick
+a route or create one. Creating a route adds a new function to a source file.
+Drag a waypoint or change a heading or distance, and Path rewrites those
+numbers in your code and leaves the rest of the function alone. When a call's
+arguments are computed in code, Path shows that segment but does not change
+it.
+
+The play button previews the route. Path can also add the paths from a
+path.jerryio file to a route, and export a route as code for another library
+or for your own `.path-template.json` template.
+
+## Bromine Scope
+
+Bromine Scope is a telemetry viewer for bromine-lib. It does not read data
+from a robot yet, so for now you can arrange its field, line graph, table,
+console, devices, statistics and timeline views in tabs and split panes, and
+save layouts by name.
+
+## In a browser
+
+With the `bromine` command line tool, `bromine ui path` and `bromine ui scope`
+open Path and Scope in your browser. Only this computer can reach them.
 
 ## License
 

@@ -12,6 +12,11 @@
   now live in this extension's storage.
 - The extension is licensed under GPL-3.0-only. Files with an MPL-2.0 header
   keep that license.
+- Bromine Path edits autonomous routes on the field and writes the changes
+  into your code. It reads bromine-lib, LemLib and EZ-Template calls, previews
+  routes, imports path.jerryio files and exports routes to another library or
+  a template.
+- Bromine Scope has its layout and views but does not read robot data yet.
 
 ## Bromine OS 0.0.3
 

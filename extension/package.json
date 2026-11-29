@@ -1,7 +1,7 @@
 {
   "name": "bromine",
   "displayName": "Bromine",
-  "description": "Build and upload PROS projects with a rewritten kernel and extension",
+  "description": "Build, upload and simulate PROS projects, and edit autonomous routes on the field",
   "version": "0.0.3",
   "publisher": "sublinear",
   "repository": {
@@ -49,22 +49,22 @@
           "type": "string",
           "default": "",
           "scope": "machine-overridable",
-          "markdownDescription": "Path to a custom CLI executable."
+          "markdownDescription": "Use this `bromine` executable instead of the one the extension downloads."
         },
         "bromine.configureIntelliSense": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Configure the C/C++ extension to use `compile_commands.json`; clangd works automatically."
+          "markdownDescription": "Configure the C/C++ extension to use `compile_commands.json`; clangd needs no setup."
         },
         "bromine.build.saveFiles": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Save project files before uploading."
+          "markdownDescription": "Save open project files before building."
         },
         "bromine.upload.openTerminal": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Auto-open terminal after uploading."
+          "markdownDescription": "Open the brain terminal after an upload."
         },
         "bromine.upload.clearTerminal": {
           "type": "boolean",
@@ -291,7 +291,7 @@
       {
         "id": "bromine.start",
         "title": "Get started with Bromine OS",
-        "description": "Build and upload PROS projects with a rewritten kernel and extension.",
+        "description": "Build and upload PROS projects with the Bromine OS kernel.",
         "steps": [
           {
             "id": "newProject",
