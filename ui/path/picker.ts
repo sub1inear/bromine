@@ -73,7 +73,7 @@ export class RoutePicker {
     );
     this.form = h(
       "div",
-      { class: "path-toolbar hidden" },
+      { class: "app-toolbar hidden" },
       this.name,
       this.fileSelect,
       this.createButton,
@@ -83,13 +83,13 @@ export class RoutePicker {
     );
     this.toolbar = h(
       "div",
-      { class: "path-toolbar" },
+      { class: "app-toolbar" },
       this.select,
       iconButton("add", "New route", () => {
         this.openForm();
       }),
     );
-    this.element = h("div", { class: "path-toolbars" }, this.toolbar, this.form);
+    this.element = h("div", { class: "app-toolbars" }, this.toolbar, this.form);
     this.render();
   }
 

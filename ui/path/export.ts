@@ -75,7 +75,7 @@ export class ExportPanel {
       { class: "export-panel hidden" },
       h(
         "div",
-        { class: "path-toolbar" },
+        { class: "app-toolbar" },
         this.select,
         copyButton,
         this.insertButton,

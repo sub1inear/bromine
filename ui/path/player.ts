@@ -47,7 +47,7 @@ export class RoutePlayer {
     });
     this.element = h(
       "div",
-      { class: "path-toolbar player" },
+      { class: "app-toolbar player" },
       this.playButton,
       this.stopButton,
       this.scrubber,

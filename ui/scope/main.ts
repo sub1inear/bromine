@@ -1,3 +1,98 @@
 import { startApp } from "../shared/app";
+import { h, iconButton } from "../shared/dom";
+import { TimeCursor } from "./cursor";
+import { defaultLayout, type Layout, readLayout, readLayouts } from "./layout";
+import { ScopeShell } from "./shell";
 
-startApp({ app: "scope", title: "Bromine Scope", icon: "pulse" });
+const LAYOUT_KEY = "layout";
+const LAYOUTS_KEY = "layouts";
+const NO_LAYOUT = "";
+const SAVED_PLACEHOLDER = "Saved layouts";
+const LIVE_TEXT = "Cursor: live";
+const DISCONNECTED_TEXT = "Disconnected from bromine ui";
+const TIME_DIGITS = 3;
+
+const { body, host } = startApp({ app: "scope", title: "Bromine Scope", icon: "pulse" });
+const cursor = new TimeCursor();
+const saved = readLayouts(host.loadState(LAYOUTS_KEY));
+
+const shell = new ScopeShell(
+  { host, cursor },
+  readLayout(host.loadState(LAYOUT_KEY)) ?? defaultLayout(),
+  (layout) => {
+    host.saveState(LAYOUT_KEY, layout);
+  },
+);
+
+const select = h("select", { class: "dropdown", title: "Saved layouts" });
+const name = h("input", {
+  class: "input",
+  attrs: { placeholder: "Layout name", "aria-label": "Layout name" },
+});
+const saveButton = iconButton("save", "Save the layout under this name", () => {
+  const chosen = name.value.trim();
+  if (chosen === "") {
+    return;
+  }
+  saved.set(chosen, shell.layout);
+  storeLayouts();
+  fillLayouts(chosen);
+});
+const deleteButton = iconButton("trash", "Delete the saved layout", () => {
+  if (select.value === NO_LAYOUT) {
+    return;
+  }
+  saved.delete(select.value);
+  storeLayouts();
+  fillLayouts(NO_LAYOUT);
+});
+
+function storeLayouts(): void {
+  host.saveState(LAYOUTS_KEY, Object.fromEntries(saved));
+}
+
+function fillLayouts(current: string): void {
+  const placeholder = h("option", { attrs: { value: NO_LAYOUT } }, SAVED_PLACEHOLDER);
+  const options = [...saved.keys()]
+    .sort((a, b) => a.localeCompare(b))
+    .map((layoutName) => h("option", { attrs: { value: layoutName } }, layoutName));
+  select.replaceChildren(placeholder, ...options);
+  select.value = saved.has(current) ? current : NO_LAYOUT;
+  deleteButton.disabled = select.value === NO_LAYOUT;
+  refreshSave();
+}
+
+function refreshSave(): void {
+  saveButton.disabled = name.value.trim() === "";
+}
+
+select.addEventListener("change", () => {
+  const layout: Layout | undefined = saved.get(select.value);
+  deleteButton.disabled = layout === undefined;
+  if (layout) {
+    name.value = select.value;
+    shell.setLayout(layout);
+  }
+  refreshSave();
+});
+name.addEventListener("input", refreshSave);
+fillLayouts(NO_LAYOUT);
+
+const cursorText = h("span", { class: "muted" }, LIVE_TEXT);
+const problem = h("span", { class: "error" });
+cursor.onChange((time) => {
+  cursorText.textContent = time === null ? LIVE_TEXT : `Cursor: ${time.toFixed(TIME_DIGITS)} s`;
+});
+host.onStatus((status) => {
+  problem.textContent = status === "closed" ? DISCONNECTED_TEXT : "";
+});
+
+body.append(
+  h(
+    "div",
+    { class: "app-toolbars" },
+    h("div", { class: "app-toolbar" }, select, name, saveButton, deleteButton),
+  ),
+  shell.element,
+  h("div", { class: "app-status" }, cursorText, problem),
+);
