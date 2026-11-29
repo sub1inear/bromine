@@ -13,6 +13,7 @@ use crate::dialect::{Argument, Call, Dialect};
 use crate::model::{
     Angle, DriveSide, Item, Length, Marker, MotionKind, Route, Segment, Target, TextRange,
 };
+use crate::units::delay_seconds;
 
 const FUNCTION_DEFINITION: &str = "function_definition";
 const FUNCTION_DECLARATOR: &str = "function_declarator";
@@ -29,6 +30,7 @@ const LITERAL_SUFFIX: &str = "literal_suffix";
 const UNARY_EXPRESSION: &str = "unary_expression";
 const PARENTHESIZED_EXPRESSION: &str = "parenthesized_expression";
 const COMMENT: &str = "comment";
+const DELAY_FUNCTION: &str = "delay";
 const NEGATE: &str = "-";
 const SCOPE: &str = "::";
 const MEMBER_ACCESS: &str = ".";
@@ -210,6 +212,7 @@ impl Reader<'_> {
             if calls.is_empty() {
                 items.push(Item::Marker(Marker {
                     text: self.text(statement).trim().to_owned(),
+                    delay: self.delay(statement),
                     range: range(statement),
                 }));
                 continue;
@@ -263,6 +266,23 @@ impl Reader<'_> {
             && self.dialect.is_wait(function)
             && self.text(receiver) == segment.receiver
             && next.kind() == EXPRESSION_STATEMENT
+    }
+
+    fn delay(&self, statement: Node) -> Option<f64> {
+        if statement.kind() != EXPRESSION_STATEMENT {
+            return None;
+        }
+        let call = self.direct_call(statement)?;
+        let function = call.child_by_field_name("function")?;
+        if last_name(self.text(function)) != DELAY_FUNCTION {
+            return None;
+        }
+        let arguments = named_children(call.child_by_field_name("arguments")?);
+        let [argument] = arguments.as_slice() else {
+            return None;
+        };
+        let (value, suffix) = self.literal(*argument)?;
+        delay_seconds(value, suffix.as_deref())
     }
 
     fn method<'tree>(&self, node: Node<'tree>) -> Option<(Node<'tree>, &str)> {

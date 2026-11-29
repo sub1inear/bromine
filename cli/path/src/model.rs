@@ -92,6 +92,7 @@ pub struct Segment {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Marker {
     pub text: String,
+    pub delay: Option<f64>,
     pub range: TextRange,
 }
 

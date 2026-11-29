@@ -127,6 +127,30 @@ body {
     min-height: 0;
 }
 
+.path-field {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+
+.player {
+    border-top: 1px solid var(--vscode-panel-border);
+    background: var(--vscode-sideBar-background);
+    font-variant-numeric: tabular-nums;
+}
+
+.player-scrubber {
+    flex: 1;
+    min-width: 80px;
+    accent-color: var(--vscode-focusBorder);
+}
+
+.player-clock,
+.player-note {
+    white-space: nowrap;
+}
+
 .side-panel {
     display: flex;
     flex-direction: column;

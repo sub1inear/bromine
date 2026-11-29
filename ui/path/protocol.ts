@@ -56,6 +56,7 @@ export interface Segment {
 export interface Marker {
   readonly type: "marker";
   readonly text: string;
+  readonly delay: number | null;
   readonly range: TextRange;
 }
 

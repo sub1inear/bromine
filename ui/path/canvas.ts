@@ -1,5 +1,5 @@
 import type { FieldDescription, Point } from "../shared/field/description";
-import { drawRobot, type RobotSize } from "../shared/field/robot";
+import { drawRobot } from "../shared/field/robot";
 import type { FieldView } from "../shared/field/view";
 import { themeColor } from "../shared/theme";
 import {
@@ -13,6 +13,7 @@ import {
 } from "./geometry";
 import type { Edit, Route } from "./protocol";
 import { alongRail, segmentsOf, type Stop, stopsOf, travelOnRail } from "./route";
+import { ROBOT_SIZE } from "./robot";
 
 export interface RouteCanvasEvents {
   readonly select: (segment: number | null) => void;
@@ -40,7 +41,6 @@ type Gesture =
 
 type Hit = { readonly stop: Stop; readonly handle: boolean };
 
-const ROBOT_SIZE: RobotSize = { width: 18, length: 18 };
 const LEFT_BUTTON = 0;
 const RIGHT_BUTTON = 2;
 const PATH_LINE_PX = 2;

@@ -7,6 +7,7 @@ import { RouteCanvas } from "./canvas";
 import { ExportPanel } from "./export";
 import { SegmentList } from "./list";
 import { RoutePicker } from "./picker";
+import { RoutePlayer } from "./player";
 import type { Edit, FromPath, Route, ToPath } from "./protocol";
 import { segmentsOf } from "./route";
 
@@ -46,6 +47,7 @@ function post(message: FromPath): void {
 const events = { select, edit: send };
 const canvas = new RouteCanvas(field, DEFAULT_FIELD, events);
 const list = new SegmentList(events);
+const player = new RoutePlayer(field);
 const picker = new RoutePicker({
   open: (file, name) => {
     post({ type: "open", file, name });
@@ -117,7 +119,12 @@ function setHistory(canUndo: boolean, canRedo: boolean): void {
 
 body.append(
   picker.element,
-  h("div", { class: "app-split" }, field.element, list.element),
+  h(
+    "div",
+    { class: "app-split" },
+    h("div", { class: "path-field" }, field.element, player.element),
+    list.element,
+  ),
   h("div", { class: "app-status" }, title, problem, position),
 );
 
@@ -148,6 +155,7 @@ function receive(message: ToPath): void {
     }
     canvas.setRoute(route);
     list.setRoute(route);
+    player.setRoute(route);
     importButton.disabled = route === null;
     select(selected);
     exporter.refresh();

@@ -19,6 +19,21 @@ pub(crate) const LITERAL_DECIMALS: usize = 3;
 const NEGATIVE_ZERO: &str = "-0";
 const ZERO: &str = "0";
 const SUFFIX_PREFIX: char = '_';
+const SECONDS_PER_MILLISECOND: f64 = 0.001;
+const SECONDS_PER_MINUTE: f64 = 60.0;
+const TIMES: &[(&str, f64)] = &[
+    ("s", 1.0),
+    ("ms", SECONDS_PER_MILLISECOND),
+    ("min", SECONDS_PER_MINUTE),
+];
+
+pub(crate) fn delay_seconds(value: f64, suffix: Option<&str>) -> Option<f64> {
+    let factor = match suffix {
+        None => SECONDS_PER_MILLISECOND,
+        Some(suffix) => lookup(TIMES, false, Some(suffix))?.1,
+    };
+    (value >= 0.0).then_some(value * factor)
+}
 pub const PLAIN: &str = "";
 
 #[derive(Debug, Clone, Copy)]
