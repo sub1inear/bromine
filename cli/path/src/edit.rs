@@ -8,6 +8,7 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
 use crate::dialect::{Argument, Dialect};
+use crate::import;
 use crate::model::{DriveSide, MotionKind, Route, Segment, Target, TextRange};
 use crate::parse;
 
@@ -47,6 +48,10 @@ pub enum Edit {
     },
     Delete {
         segment: usize,
+    },
+    Import {
+        data: String,
+        path: Option<String>,
     },
 }
 
@@ -140,6 +145,9 @@ pub fn edit(source: &str, dialect: &Dialect, route: &Route, edit: &Edit) -> Resu
             set_distance(source, dialect, route, *segment, *distance)
         }
         Edit::Delete { segment } => delete(source, route, *segment),
+        Edit::Import { data, path } => {
+            import::import(source, dialect, route, data, path.as_deref())
+        }
         Edit::Insert {
             after,
             kind,

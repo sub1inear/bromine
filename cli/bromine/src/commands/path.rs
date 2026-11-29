@@ -10,6 +10,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use bromine_path::discover::Listing;
+use bromine_path::edit::{self, Edit};
 use bromine_path::host::{self, ExportTarget};
 use bromine_path::model::Target;
 use bromine_path::{Dialect, Item, Route, dialect, discover, export, session};
@@ -17,13 +18,15 @@ use bromine_project::Project;
 use serde::Serialize;
 
 use crate::cli::{
-    DialectArg, PathCommand, PathExportArgs, PathListArgs, PathServeArgs, PathShowArgs,
+    DialectArg, PathCommand, PathExportArgs, PathImportArgs, PathListArgs, PathServeArgs,
+    PathShowArgs,
 };
 use crate::output::{Output, table};
 
 const LIST_KIND: &str = "path-list";
 const SHOW_KIND: &str = "path-show";
 const EXPORT_KIND: &str = "path-export";
+const IMPORT_KIND: &str = "path-import";
 
 #[derive(Serialize)]
 struct ListResult {
@@ -38,6 +41,7 @@ pub fn run(command: PathCommand, out: &Output) -> Result<()> {
         PathCommand::Show(args) => show(args, out),
         PathCommand::Serve(args) => serve(args),
         PathCommand::Export(args) => export(args, out),
+        PathCommand::Import(args) => import(args, out),
     }
 }
 
@@ -130,6 +134,57 @@ fn export(args: PathExportArgs, out: &Output) -> Result<()> {
         ));
     }
     out.result(EXPORT_KIND, &exported, || exported.code.clone());
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct ImportResult {
+    route: String,
+    file: std::path::PathBuf,
+    added: usize,
+}
+
+fn import(args: PathImportArgs, out: &Output) -> Result<()> {
+    let data = fs::read_to_string(&args.file)
+        .with_context(|| format!("reading {}", args.file.display()))?;
+    let project = std::path::absolute(&args.project.project)?;
+    let dialect = route_dialect(&args.dialect, &project);
+    let route = unique_route(&project, dialect, &args.into)?;
+    let file = project.join(&route.file);
+    let text = fs::read_to_string(&file).with_context(|| format!("reading {}", file.display()))?;
+    let edits = edit::edit(
+        &text,
+        dialect,
+        &route,
+        &Edit::Import {
+            data,
+            path: args.path,
+        },
+    )?;
+    let updated = edit::apply_edits(&text, &edits);
+    let before = route.segments().count();
+    let after = session::find_route(&updated, &file, &route.name, dialect)?
+        .segments()
+        .count();
+    fs::write(&file, &updated).with_context(|| format!("writing {}", file.display()))?;
+    let result = ImportResult {
+        route: route.name,
+        file: route.file,
+        added: after.saturating_sub(before),
+    };
+    out.result(IMPORT_KIND, &result, || {
+        let noun = if result.added == 1 {
+            "segment"
+        } else {
+            "segments"
+        };
+        format!(
+            "Added {} {noun} to {} ({})",
+            result.added,
+            result.route,
+            result.file.display()
+        )
+    });
     Ok(())
 }
 

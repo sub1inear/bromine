@@ -10,6 +10,7 @@ pub mod discover;
 pub mod edit;
 pub mod export;
 pub mod host;
+pub mod import;
 pub mod model;
 pub mod parse;
 pub mod session;

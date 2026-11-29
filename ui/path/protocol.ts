@@ -88,7 +88,8 @@ export type Edit =
       readonly distance?: number;
       readonly side?: DriveSide;
     }
-  | { readonly type: "delete"; readonly segment: number };
+  | { readonly type: "delete"; readonly segment: number }
+  | { readonly type: "import"; readonly data: string };
 
 export interface Position {
   readonly line: number;

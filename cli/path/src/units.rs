@@ -11,7 +11,7 @@ use crate::model::{Angle, Length, TextRange};
 const INCHES_PER_FOOT: f64 = 12.0;
 const INCHES_PER_TILE: f64 = 24.0;
 const INCHES_PER_METER: f64 = 1.0 / 0.0254;
-const INCHES_PER_CENTIMETER: f64 = 1.0 / 2.54;
+pub(crate) const INCHES_PER_CENTIMETER: f64 = 1.0 / 2.54;
 const INCHES_PER_MILLIMETER: f64 = 1.0 / 25.4;
 const DEGREES_PER_RADIAN: f64 = 180.0 / PI;
 const DEGREES_PER_REVOLUTION: f64 = 360.0;

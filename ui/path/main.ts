@@ -18,6 +18,7 @@ const UNDO_KEY = "z";
 const REDO_KEY = "y";
 const DISCONNECTED_TEXT = "Disconnected from bromine ui";
 const EXPORT_TARGET_KEY = "exportTarget";
+const IMPORT_FILE_TYPES = ".txt";
 
 const { body, host } = startApp({ app: "path", title: "Bromine Path", icon: "milestone" });
 const field = new FieldView(DEFAULT_FIELD);
@@ -80,7 +81,30 @@ const exporter = new ExportPanel(
   },
   typeof savedTarget === "string" ? savedTarget : null,
 );
-picker.toolbar.append(exporter.toggle, undoButton, redoButton);
+const importInput = h("input", {
+  class: "hidden",
+  attrs: { type: "file", accept: IMPORT_FILE_TYPES },
+});
+importInput.addEventListener("change", () => {
+  const file = importInput.files?.[0];
+  importInput.value = "";
+  if (!file) {
+    return;
+  }
+  file.text().then(
+    (data) => {
+      send({ type: "import", data });
+    },
+    (error: unknown) => {
+      problem.textContent = `Cannot read ${file.name}: ${String(error)}`;
+    },
+  );
+});
+const importButton = iconButton("folder-opened", "Import a path.jerryio file", () => {
+  importInput.click();
+});
+importButton.disabled = true;
+picker.toolbar.append(importButton, importInput, exporter.toggle, undoButton, redoButton);
 picker.element.append(exporter.element);
 
 function setHistory(canUndo: boolean, canRedo: boolean): void {
@@ -124,6 +148,7 @@ function receive(message: ToPath): void {
     }
     canvas.setRoute(route);
     list.setRoute(route);
+    importButton.disabled = route === null;
     select(selected);
     exporter.refresh();
   }

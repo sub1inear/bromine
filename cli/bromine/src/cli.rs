@@ -212,6 +212,26 @@ pub enum PathCommand {
     Serve(PathServeArgs),
     #[command(about = "Print a route as code for another library or a route template")]
     Export(PathExportArgs),
+    #[command(about = "Add the motions of a path.jerryio file to the end of a route")]
+    Import(PathImportArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct PathImportArgs {
+    #[arg(help = "path.jerryio file")]
+    pub file: PathBuf,
+    #[arg(long, value_name = "ROUTE", help = "Route function name")]
+    pub into: String,
+    #[arg(
+        long,
+        value_name = "NAME",
+        help = "Import only the path with this name"
+    )]
+    pub path: Option<String>,
+    #[command(flatten)]
+    pub project: ProjectArg,
+    #[command(flatten)]
+    pub dialect: DialectArg,
 }
 
 #[derive(Debug, Args)]
