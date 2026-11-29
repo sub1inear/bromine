@@ -372,6 +372,18 @@ body {
     overflow: hidden;
 }
 
+.button.stop-button,
+.button.stop-button:hover:not(:disabled) {
+    min-width: 96px;
+    font-weight: 600;
+    color: var(--vscode-editor-background);
+    background: var(--vscode-errorForeground);
+}
+
+.button.stop-button:hover:not(:disabled) {
+    filter: brightness(1.15);
+}
+
 .scope-view {
     display: flex;
     flex-direction: column;

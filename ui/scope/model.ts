@@ -84,3 +84,7 @@ export type ToScope =
   | { readonly type: "records"; readonly records: readonly LogRecord[] }
   | ({ readonly type: "devices" } & DeviceSnapshot)
   | { readonly type: "events"; readonly events: readonly TimelineEvent[] };
+
+export type StopReason = "button" | "escape" | "space" | "blur" | "hidden" | "close";
+
+export type FromScope = { readonly type: "stop"; readonly reason: StopReason };

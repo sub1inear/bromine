@@ -4,8 +4,9 @@ import { RangeSelection, TimeCursor } from "./cursor";
 import { ScopeData } from "./data";
 import { formatTime } from "./format";
 import { defaultLayout, type Layout, readLayout, readLayouts } from "./layout";
-import type { Source, SourceKind, ToScope } from "./model";
+import type { Source, SourceKind, StopReason, ToScope } from "./model";
 import { ScopeShell } from "./shell";
+import { installStopControls } from "./stop";
 
 const LAYOUT_KEY = "layout";
 const LAYOUTS_KEY = "layouts";
@@ -14,6 +15,15 @@ const SAVED_PLACEHOLDER = "Saved layouts";
 const LIVE_TEXT = "Cursor: live";
 const DISCONNECTED_TEXT = "Disconnected from bromine ui";
 const NO_SOURCE_TEXT = "No source";
+const STOP_SHOWN_MS = 2000;
+const STOP_TEXT: Readonly<Record<StopReason, string>> = {
+  button: "Stop sent",
+  escape: "Stop sent (Escape)",
+  space: "Stop sent (Space)",
+  blur: "Stop sent (focus left Scope)",
+  hidden: "Stop sent (Scope hidden)",
+  close: "Stop sent (Scope closed)",
+};
 const SOURCE_LABELS: Readonly<Record<SourceKind, string>> = {
   usb: "USB",
   radio: "Controller radio",
@@ -92,6 +102,15 @@ fillLayouts(NO_LAYOUT);
 const sourceText = h("span", {}, NO_SOURCE_TEXT);
 const cursorText = h("span", { class: "muted" }, LIVE_TEXT);
 const problem = h("span", { class: "error" });
+const stopText = h("span", { class: "muted" });
+let stopTimer: ReturnType<typeof setTimeout> | undefined;
+const stopButton = installStopControls(host, (reason) => {
+  stopText.textContent = STOP_TEXT[reason];
+  clearTimeout(stopTimer);
+  stopTimer = setTimeout(() => {
+    stopText.textContent = "";
+  }, STOP_SHOWN_MS);
+});
 cursor.onChange((time) => {
   cursorText.textContent = time === null ? LIVE_TEXT : `Cursor: ${formatTime(time)}`;
 });
@@ -121,8 +140,17 @@ body.append(
   h(
     "div",
     { class: "app-toolbars" },
-    h("div", { class: "app-toolbar" }, select, name, saveButton, deleteButton),
+    h(
+      "div",
+      { class: "app-toolbar" },
+      select,
+      name,
+      saveButton,
+      deleteButton,
+      h("span", { class: "scope-pane-spacer" }),
+      stopButton,
+    ),
   ),
   shell.element,
-  h("div", { class: "app-status" }, sourceText, cursorText, problem),
+  h("div", { class: "app-status" }, sourceText, cursorText, stopText, problem),
 );
