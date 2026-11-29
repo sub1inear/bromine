@@ -25,6 +25,8 @@ pub const FILE_NAME: &str = "project.pros";
 pub const PROJECT_CLASS: &str = "pros.conductor.project.Project";
 pub const DEFAULT_TARGET: &str = "v5";
 
+const NEW_PROJECT_DESCRIPTION: &str = "Made with Bromine OS";
+const DESCRIPTION_KEY: &str = "description";
 const DEFAULT_OUTPUT: &str = "bin/output.bin";
 const OUTPUT_KEY: &str = "output";
 const SEARCH_DEPTH: usize = 10;
@@ -153,7 +155,10 @@ impl Project {
                 project_name: Some(name.to_owned()),
                 target: target.to_lowercase(),
                 templates: BTreeMap::new(),
-                upload_options: Map::new(),
+                upload_options: Map::from_iter([(
+                    DESCRIPTION_KEY.to_owned(),
+                    Value::from(NEW_PROJECT_DESCRIPTION),
+                )]),
                 extra: Map::new(),
             },
         };
