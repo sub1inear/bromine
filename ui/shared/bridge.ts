@@ -7,6 +7,7 @@ export type Unsubscribe = () => void;
 
 export interface HostBridge {
   readonly status: BridgeStatus;
+  readonly canOpenWindows: boolean;
   send(message: unknown): void;
   onMessage(listener: Listener<unknown>): Unsubscribe;
   onStatus(listener: Listener<BridgeStatus>): Unsubscribe;
@@ -61,6 +62,7 @@ function embeddedState(): Record<string, unknown> {
 
 abstract class Bridge implements HostBridge {
   abstract readonly status: BridgeStatus;
+  abstract readonly canOpenWindows: boolean;
   protected readonly messages = new Listeners<unknown>();
   protected readonly statuses = new Listeners<BridgeStatus>();
   private readonly state = embeddedState();
@@ -91,6 +93,7 @@ abstract class Bridge implements HostBridge {
 
 class VsCodeBridge extends Bridge {
   readonly status: BridgeStatus = "open";
+  readonly canOpenWindows = false;
 
   constructor(private readonly api: VsCodeApi) {
     super();
@@ -109,6 +112,7 @@ class VsCodeBridge extends Bridge {
 
 class SocketBridge extends Bridge {
   status: BridgeStatus = "connecting";
+  readonly canOpenWindows = true;
   private readonly socket: WebSocket;
   private readonly pending: string[] = [];
 

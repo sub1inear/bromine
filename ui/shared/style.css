@@ -363,6 +363,65 @@ body {
     overflow: hidden;
 }
 
+.scope-pane-header[draggable="true"] {
+    cursor: grab;
+}
+
+.scope-pane-header .dropdown,
+.scope-pane-header .icon-button {
+    cursor: pointer;
+}
+
+.scope-pane-grip {
+    display: inline-flex;
+    margin-left: -4px;
+    color: var(--vscode-descriptionForeground);
+}
+
+.scope-pane-header[draggable="false"] .scope-pane-grip {
+    display: none;
+}
+
+.scope-drop {
+    position: absolute;
+    z-index: 1;
+    pointer-events: none;
+    background: var(--vscode-editorGroup-dropBackground, rgba(83, 89, 93, 0.5));
+    border: 1px solid var(--vscode-focusBorder);
+}
+
+.scope-drop.center {
+    inset: 0;
+}
+
+.scope-drop.left {
+    inset: 0 50% 0 0;
+}
+
+.scope-drop.right {
+    inset: 0 0 0 50%;
+}
+
+.scope-drop.top {
+    inset: 0 0 50% 0;
+}
+
+.scope-drop.bottom {
+    inset: 50% 0 0 0;
+}
+
+.scope-tab.drop-before {
+    box-shadow: inset 2px 0 0 var(--vscode-focusBorder);
+}
+
+.scope-tab.drop-after {
+    box-shadow: inset -2px 0 0 var(--vscode-focusBorder);
+}
+
+.scope-tab.drop-into {
+    background: var(--vscode-editorGroup-dropBackground, rgba(83, 89, 93, 0.5));
+}
+
 .button.stop-button,
 .button.stop-button:hover:not(:disabled) {
     min-width: 96px;

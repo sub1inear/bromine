@@ -1,7 +1,12 @@
 import { h, icon, iconButton } from "../shared/dom";
 import {
+  appendView,
   closeView,
+  dockView,
+  type DockZone,
+  findView,
   type Layout,
+  moveTab,
   newTab,
   type Pane,
   setKind,
@@ -22,12 +27,48 @@ interface Mounted {
   readonly saved: { settings: unknown };
 }
 
+interface PoppedOut {
+  readonly window: Window;
+  readonly view: ScopeView;
+  pane: ViewPane;
+}
+
+type Dragging =
+  | { readonly kind: "pane"; readonly pane: ViewPane }
+  | { readonly kind: "tab"; readonly index: number };
+
+export type WatchWindow = (target: Window) => void;
+
 const TAB_NAME_PREFIX = "Tab ";
 const MIN_SIZE_FRACTION = 0.05;
+const EDGE_FRACTION = 0.25;
 const ENTER_KEY = "Enter";
 const ESCAPE_KEY = "Escape";
 const ACTIVATE_KEY = "Enter";
 const CLOSE_KEY = "Delete";
+const DRAG_TYPE = "application/x-bromine-scope";
+const MOVE_EFFECT = "move";
+const DROP_CLASS = "scope-drop";
+const TAB_DROP_BEFORE = "drop-before";
+const TAB_DROP_AFTER = "drop-after";
+const TAB_DROP_INTO = "drop-into";
+const POPUP_FEATURES = "popup,width=900,height=600";
+const POPUP_TITLE_SUFFIX = " - Bromine Scope";
+const STYLESHEET_SELECTOR = 'link[rel="stylesheet"]';
+
+function zoneAt(element: HTMLElement, event: DragEvent): DockZone {
+  const rect = element.getBoundingClientRect();
+  const x = (event.clientX - rect.left) / rect.width;
+  const y = (event.clientY - rect.top) / rect.height;
+  const edges: [DockZone, number][] = [
+    ["left", x],
+    ["right", 1 - x],
+    ["top", y],
+    ["bottom", 1 - y],
+  ];
+  const [nearest] = edges.sort((a, b) => a[1] - b[1]);
+  return nearest && nearest[1] < EDGE_FRACTION ? nearest[0] : "center";
+}
 
 export class ScopeShell {
   readonly element: HTMLElement;
@@ -35,15 +76,23 @@ export class ScopeShell {
   private readonly tabs = h("div", { class: "scope-tabs" }, this.tabList);
   private readonly body = h("div", { class: "scope-tab-body" });
   private readonly mounted = new Map<string, Mounted>();
+  private readonly poppedOut = new Map<string, PoppedOut>();
+  private dragging: Dragging | undefined;
   private current: Layout;
 
   constructor(
     private readonly context: ViewContext,
     layout: Layout,
     private readonly changed: (layout: Layout) => void,
+    private readonly watch: WatchWindow,
   ) {
     this.current = layout;
     this.element = h("div", { class: "scope-shell" }, this.tabs, this.body);
+    window.addEventListener("pagehide", () => {
+      for (const popped of this.poppedOut.values()) {
+        popped.window.close();
+      }
+    });
     this.render();
   }
 
@@ -103,7 +152,10 @@ export class ScopeShell {
       );
       const element = h(
         "div",
-        { class: index === active ? "scope-tab active" : "scope-tab", attrs: { role: "none" } },
+        {
+          class: index === active ? "scope-tab active" : "scope-tab",
+          attrs: { role: "none", draggable: "true", title: "Drag to reorder" },
+        },
         label,
       );
       const activate = (): void => {
@@ -133,6 +185,7 @@ export class ScopeShell {
         close.tabIndex = -1;
         element.append(close);
       }
+      this.makeTabDraggable(element, index);
       return element;
     });
     const add = iconButton("add", "New tab", () => {
@@ -140,6 +193,92 @@ export class ScopeShell {
     });
     this.tabList.replaceChildren(...buttons);
     this.tabs.replaceChildren(this.tabList, add);
+  }
+
+  private makeTabDraggable(element: HTMLElement, index: number): void {
+    const clear = (): void => {
+      element.classList.remove(TAB_DROP_BEFORE, TAB_DROP_AFTER, TAB_DROP_INTO);
+    };
+    element.addEventListener("dragstart", (event) => {
+      this.startDrag(event, { kind: "tab", index });
+    });
+    element.addEventListener("dragend", () => {
+      this.endDrag();
+    });
+    element.addEventListener("dragover", (event) => {
+      const dragging = this.dragging;
+      if (!dragging) {
+        return;
+      }
+      event.preventDefault();
+      clear();
+      if (dragging.kind === "pane") {
+        element.classList.add(TAB_DROP_INTO);
+        return;
+      }
+      const rect = element.getBoundingClientRect();
+      const after = event.clientX > rect.left + rect.width / 2;
+      element.classList.add(after ? TAB_DROP_AFTER : TAB_DROP_BEFORE);
+    });
+    element.addEventListener("dragleave", clear);
+    element.addEventListener("drop", (event) => {
+      const dragging = this.dragging;
+      clear();
+      if (!dragging) {
+        return;
+      }
+      event.preventDefault();
+      if (dragging.kind === "pane") {
+        this.movePaneToTab(dragging.pane, index);
+        return;
+      }
+      const rect = element.getBoundingClientRect();
+      const after = event.clientX > rect.left + rect.width / 2;
+      this.update(moveTab(this.current, dragging.index, after ? index + 1 : index));
+    });
+  }
+
+  private startDrag(event: DragEvent, dragging: Dragging): void {
+    this.dragging = dragging;
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = MOVE_EFFECT;
+      event.dataTransfer.setData(DRAG_TYPE, dragging.kind);
+    }
+    this.element.classList.add("dragging");
+  }
+
+  private endDrag(): void {
+    this.dragging = undefined;
+    this.element.classList.remove("dragging");
+    for (const indicator of this.element.querySelectorAll(`.${DROP_CLASS}`)) {
+      indicator.remove();
+    }
+  }
+
+  private movePaneToTab(pane: ViewPane, index: number): void {
+    const active = this.activeTab();
+    if (index === active) {
+      return;
+    }
+    const target = this.current.tabs[index];
+    const source = this.current.tabs[active];
+    if (!target || !source) {
+      return;
+    }
+    const remaining = closeView(source.root, pane.id);
+    const moved = { ...target, root: appendView(target.root, pane) };
+    const tabs = this.current.tabs
+      .map((tab, at) => {
+        if (at === index) {
+          return moved;
+        }
+        if (at === active) {
+          return remaining ? { ...tab, root: remaining } : null;
+        }
+        return tab;
+      })
+      .filter((tab) => tab !== null);
+    this.update({ tabs, active: tabs.indexOf(moved) });
   }
 
   private rename(index: number, label: HTMLElement): void {
@@ -201,22 +340,29 @@ export class ScopeShell {
     return pane.type === "view" ? this.renderView(pane, single) : this.renderSplit(pane);
   }
 
+  private createMounted(pane: ViewPane, save: (settings: unknown) => void): Mounted {
+    const saved = { settings: pane.settings };
+    const view = createView(pane.kind, this.context, {
+      value: pane.settings,
+      save: (settings) => {
+        saved.settings = settings;
+        save(settings);
+      },
+    });
+    return { kind: pane.kind, view, saved };
+  }
+
   private mount(pane: ViewPane): ScopeView {
     const existing = this.mounted.get(pane.id);
     if (existing?.kind === pane.kind && existing.saved.settings === pane.settings) {
       return existing.view;
     }
     existing?.view.dispose();
-    const saved = { settings: pane.settings };
-    const view = createView(pane.kind, this.context, {
-      value: pane.settings,
-      save: (settings) => {
-        saved.settings = settings;
-        this.saveSettings(pane.id, settings);
-      },
+    const mounted = this.createMounted(pane, (settings) => {
+      this.saveSettings(pane.id, settings);
     });
-    this.mounted.set(pane.id, { kind: pane.kind, view, saved });
-    return view;
+    this.mounted.set(pane.id, mounted);
+    return mounted.view;
   }
 
   private saveSettings(id: string, settings: unknown): void {
@@ -269,18 +415,144 @@ export class ScopeShell {
       },
       single,
     );
+    const popOut = this.context.host.canOpenWindows
+      ? iconButton(
+          "link-external",
+          "Open in a new window",
+          () => {
+            this.popOut(pane);
+          },
+          single,
+        )
+      : null;
+    const grip = h(
+      "span",
+      { class: "scope-pane-grip", attrs: { title: "Drag to move this view" } },
+      icon("gripper"),
+    );
     const header = h(
       "div",
-      { class: "scope-pane-header" },
+      { class: "scope-pane-header", attrs: { draggable: String(!single) } },
+      grip,
       icon(VIEW_INFO[pane.kind].icon),
       select,
       h("span", { class: "scope-pane-spacer" }),
       iconButton("split-horizontal", "Split right", split("row")),
       iconButton("split-vertical", "Split down", split("column")),
+      popOut,
       close,
     );
+    header.addEventListener("dragstart", (event) => {
+      if (single) {
+        event.preventDefault();
+        return;
+      }
+      const root = this.root();
+      const current = root ? findView(root, pane.id) : undefined;
+      if (current) {
+        this.startDrag(event, { kind: "pane", pane: current });
+      }
+    });
+    header.addEventListener("dragend", () => {
+      this.endDrag();
+    });
     const body = h("div", { class: "scope-pane-body" }, this.mount(pane).element);
-    return h("div", { class: "scope-pane" }, header, body);
+    const element = h("div", { class: "scope-pane" }, header, body);
+    this.makeDropTarget(element, body, pane);
+    return element;
+  }
+
+  private makeDropTarget(element: HTMLElement, body: HTMLElement, pane: ViewPane): void {
+    const indicator = h("div", { class: DROP_CLASS });
+    const hide = (): void => {
+      indicator.remove();
+    };
+    element.addEventListener("dragover", (event) => {
+      const dragging = this.dragging;
+      if (dragging?.kind !== "pane" || dragging.pane.id === pane.id) {
+        return;
+      }
+      event.preventDefault();
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = MOVE_EFFECT;
+      }
+      indicator.className = `${DROP_CLASS} ${zoneAt(element, event)}`;
+      if (!indicator.isConnected) {
+        body.append(indicator);
+      }
+    });
+    element.addEventListener("dragleave", (event) => {
+      if (!(event.relatedTarget instanceof Node) || !element.contains(event.relatedTarget)) {
+        hide();
+      }
+    });
+    element.addEventListener("drop", (event) => {
+      const dragging = this.dragging;
+      hide();
+      if (dragging?.kind !== "pane" || dragging.pane.id === pane.id) {
+        return;
+      }
+      event.preventDefault();
+      const root = this.root();
+      if (root) {
+        this.setRoot(dockView(root, dragging.pane, pane.id, zoneAt(element, event)));
+      }
+    });
+  }
+
+  private popOut(pane: ViewPane): void {
+    const root = this.root();
+    const remaining = root ? closeView(root, pane.id) : null;
+    if (!remaining) {
+      return;
+    }
+    const child = window.open("", "", POPUP_FEATURES);
+    if (!child) {
+      return;
+    }
+    const document = child.document;
+    document.title = `${VIEW_INFO[pane.kind].label}${POPUP_TITLE_SUFFIX}`;
+    for (const link of window.document.querySelectorAll<HTMLLinkElement>(STYLESHEET_SELECTOR)) {
+      const copy = document.createElement("link");
+      copy.rel = "stylesheet";
+      copy.href = link.href;
+      document.head.append(copy);
+    }
+    document.documentElement.style.cssText = window.document.documentElement.style.cssText;
+    document.body.className = window.document.body.className;
+    document.body.style.cssText = window.document.body.style.cssText;
+    this.mounted.get(pane.id)?.view.dispose();
+    this.mounted.delete(pane.id);
+    const popped: PoppedOut = {
+      window: child,
+      pane,
+      view: this.createMounted(pane, (settings) => {
+        popped.pane = { ...popped.pane, settings };
+      }).view,
+    };
+    const frame = document.createElement("div");
+    frame.className = "app";
+    frame.append(document.adoptNode(popped.view.element));
+    document.body.append(frame);
+    this.poppedOut.set(pane.id, popped);
+    this.watch(child);
+    child.addEventListener("pagehide", () => {
+      this.dockBack(pane.id);
+    });
+    this.setRoot(remaining);
+  }
+
+  private dockBack(id: string): void {
+    const popped = this.poppedOut.get(id);
+    if (!popped) {
+      return;
+    }
+    this.poppedOut.delete(id);
+    popped.view.dispose();
+    const root = this.root();
+    if (root) {
+      this.setRoot(appendView(root, popped.pane));
+    }
   }
 
   private renderSplit(pane: SplitPane): HTMLElement {

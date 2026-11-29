@@ -7,7 +7,7 @@ import { defaultLayout, type Layout, readLayout, readLayouts } from "./layout";
 import type { Source, SourceKind, StopReason, ToScope, ToScopeHost } from "./model";
 import { RouteOverlays } from "./routes";
 import { ScopeShell } from "./shell";
-import { installStopControls } from "./stop";
+import { createStop, stopButton, watchWindow } from "./stop";
 
 const LAYOUT_KEY = "layout";
 const LAYOUTS_KEY = "layouts";
@@ -45,6 +45,9 @@ const shell = new ScopeShell(
   readLayout(host.loadState(LAYOUT_KEY)) ?? defaultLayout(),
   (layout) => {
     host.saveState(LAYOUT_KEY, layout);
+  },
+  (target) => {
+    watchWindow(target, stop);
   },
 );
 
@@ -107,7 +110,7 @@ const cursorText = h("span", { class: "muted" }, LIVE_TEXT);
 const problem = h("span", { class: "error" });
 const stopText = h("span", { class: "muted" });
 let stopTimer: ReturnType<typeof setTimeout> | undefined;
-const stopButton = installStopControls(host, (reason, sent) => {
+const stop = createStop(host, (reason, sent) => {
   stopText.textContent = sent ? STOP_TEXT[reason] : STOP_NOT_SENT_TEXT;
   stopText.className = sent ? "muted" : "error";
   clearTimeout(stopTimer);
@@ -115,6 +118,8 @@ const stopButton = installStopControls(host, (reason, sent) => {
     stopText.textContent = "";
   }, STOP_SHOWN_MS);
 });
+watchWindow(window, stop);
+const stopControl = stopButton(stop);
 cursor.onChange((time) => {
   cursorText.textContent = time === null ? LIVE_TEXT : `Cursor: ${formatTime(time)}`;
 });
@@ -165,7 +170,7 @@ body.append(
       saveButton,
       deleteButton,
       h("span", { class: "scope-pane-spacer" }),
-      stopButton,
+      stopControl,
     ),
   ),
   shell.element,

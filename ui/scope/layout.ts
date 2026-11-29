@@ -170,6 +170,71 @@ export function setSizes(root: Pane, id: string, sizes: readonly number[]): Pane
   );
 }
 
+export type DockZone = "left" | "right" | "top" | "bottom" | "center";
+
+const ZONE_DIRECTION: Readonly<Record<Exclude<DockZone, "center">, Direction>> = {
+  left: "row",
+  right: "row",
+  top: "column",
+  bottom: "column",
+};
+
+export function findView(root: Pane, id: string): ViewPane | undefined {
+  return viewsOf(root).find((pane) => pane.id === id);
+}
+
+export function dockView(root: Pane, moving: ViewPane, targetId: string, zone: DockZone): Pane {
+  if (moving.id === targetId) {
+    return root;
+  }
+  const target = findView(root, targetId);
+  if (!target) {
+    return root;
+  }
+  if (zone === "center") {
+    if (!findView(root, moving.id)) {
+      return mapPane(root, (pane) => (pane.id === targetId ? moving : pane)) ?? root;
+    }
+    return (
+      mapPane(root, (pane) => {
+        if (pane.id === targetId) {
+          return moving;
+        }
+        return pane.id === moving.id ? target : pane;
+      }) ?? root
+    );
+  }
+  const without = closeView(root, moving.id);
+  if (!without) {
+    return root;
+  }
+  const first = zone === "left" || zone === "top";
+  return (
+    mapPane(without, (pane) =>
+      pane.id === targetId
+        ? splitPane(ZONE_DIRECTION[zone], first ? [moving, pane] : [pane, moving])
+        : pane,
+    ) ?? root
+  );
+}
+
+export function appendView(root: Pane, moving: ViewPane): Pane {
+  return splitPane("row", [root, moving]);
+}
+
+export function moveTab(layout: Layout, from: number, to: number): Layout {
+  const tab = layout.tabs[from];
+  if (!tab || from === to) {
+    return layout;
+  }
+  const tabs = layout.tabs.filter((_, index) => index !== from);
+  const at = Math.min(Math.max(to > from ? to - 1 : to, 0), tabs.length);
+  tabs.splice(at, 0, tab);
+  const activeTab = layout.tabs[layout.active];
+  const active = activeTab ? tabs.indexOf(activeTab) : 0;
+  return { tabs, active: Math.max(active, 0) };
+}
+
 export function viewsOf(pane: Pane): ViewPane[] {
   return pane.type === "view" ? [pane] : pane.children.flatMap(viewsOf);
 }
