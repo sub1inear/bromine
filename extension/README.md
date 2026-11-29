@@ -127,10 +127,11 @@ reorder them. The Field view can draw any route in the project.
 
 ## In a browser
 
-Path and Scope also run at https://sub1inear.github.io/bromine/ in Chrome or
-Edge. Open your project folder and Path edits the files in place. Nothing
-leaves your computer. Other browsers can open a folder but cannot save
-changes. In the browser a view can also open in its own window.
+Path and Scope also run at https://sub1inear.github.io/bromine/ without a
+project. Pick a library, draw a route and copy the code into your project, or
+paste a route in to edit it. Nothing is uploaded; the code stays in your
+browser. Scope there can show the routes you made in Path, and a view can open
+in its own window.
 
 ## License
 

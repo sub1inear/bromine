@@ -1,5 +1,5 @@
 import { type FromUi, STATE_ELEMENT_ID, type ToUi, type UiApp, type UiState } from "./envelope";
-import { SiteHost } from "./site/host";
+import { type SiteControls, SiteHost } from "./site/host";
 
 export type BridgeStatus = "connecting" | "open" | "closed";
 
@@ -9,6 +9,7 @@ export type Unsubscribe = () => void;
 export interface HostBridge {
   readonly status: BridgeStatus;
   readonly canOpenWindows: boolean;
+  readonly site: SiteControls | null;
   send(message: unknown): void;
   onMessage(listener: Listener<unknown>): Unsubscribe;
   onStatus(listener: Listener<BridgeStatus>): Unsubscribe;
@@ -62,6 +63,7 @@ function parseState(text: string | null | undefined): Record<string, unknown> {
 abstract class Bridge implements HostBridge {
   abstract readonly status: BridgeStatus;
   abstract readonly canOpenWindows: boolean;
+  abstract readonly site: SiteControls | null;
   protected readonly messages = new Listeners<unknown>();
   protected readonly statuses = new Listeners<BridgeStatus>();
 
@@ -97,6 +99,7 @@ abstract class Bridge implements HostBridge {
 class VsCodeBridge extends Bridge {
   readonly status: BridgeStatus = "open";
   readonly canOpenWindows = false;
+  readonly site = null;
 
   constructor(private readonly api: VsCodeApi) {
     super(parseState(document.getElementById(STATE_ELEMENT_ID)?.textContent));
@@ -116,14 +119,14 @@ class VsCodeBridge extends Bridge {
 class SiteBridge extends Bridge {
   status: BridgeStatus = "connecting";
   readonly canOpenWindows = true;
-  private readonly host: SiteHost;
+  readonly site: SiteHost;
 
   constructor(private readonly app: UiApp) {
     super(parseState(localStorage.getItem(`${STORAGE_PREFIX}${app}`)));
-    this.host = new SiteHost(app, (message) => {
+    this.site = new SiteHost(app, (message) => {
       this.messages.emit(message);
     });
-    this.host.onOpen(() => {
+    this.site.onOpen(() => {
       this.status = "open";
       this.statuses.emit(this.status);
     });
@@ -135,7 +138,7 @@ class SiteBridge extends Bridge {
 
   protected post(envelope: FromUi): void {
     if (envelope.kind === "message") {
-      this.host.send(envelope.message);
+      this.site.send(envelope.message);
     }
   }
 }

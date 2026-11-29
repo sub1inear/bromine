@@ -28,6 +28,7 @@ enum Call {
     Start {
         app: App,
         project: PathBuf,
+        dialect: Option<String>,
     },
     Receive {
         app: App,
@@ -56,8 +57,15 @@ thread_local! {
 }
 
 impl Hosts {
-    fn start(&mut self, app: App, project: &Path) -> Result<Vec<String>, String> {
-        let dialect = dialect::detect(project);
+    fn start(
+        &mut self,
+        app: App,
+        project: &Path,
+        dialect: Option<&str>,
+    ) -> Result<Vec<String>, String> {
+        let dialect = dialect
+            .and_then(dialect::named)
+            .unwrap_or_else(|| dialect::detect(project));
         let describe = |error: anyhow::Error| format!("{error:#}");
         match app {
             App::Path => {
@@ -102,7 +110,11 @@ fn handle(request: &str) -> Reply {
         Err(error) => return Reply::Error(format!("bad request: {error}")),
     };
     let result = HOSTS.with_borrow_mut(|hosts| match call {
-        Call::Start { app, project } => hosts.start(app, &project),
+        Call::Start {
+            app,
+            project,
+            dialect,
+        } => hosts.start(app, &project, dialect.as_deref()),
         Call::Receive { app, message } => hosts.receive(app, &message.to_string()),
         Call::Poll { app } => hosts.poll(app),
     });

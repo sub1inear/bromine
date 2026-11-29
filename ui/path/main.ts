@@ -10,6 +10,7 @@ import { RoutePicker } from "./picker";
 import { RoutePlayer } from "./player";
 import type { Edit, FromPath, Route, ToPath } from "./protocol";
 import { segmentsOf } from "./route";
+import { siteToolbar } from "./site";
 
 const EMPTY_TEXT = "Pick a route or create one";
 const DELETE_KEYS = new Set(["Delete", "Backspace"]);
@@ -109,6 +110,16 @@ const importButton = iconButton("folder-opened", "Import a path.jerryio file", (
 });
 importButton.disabled = true;
 picker.toolbar.append(importButton, importInput, exporter.toggle, undoButton, redoButton);
+if (host.site) {
+  const notice = h("span", { class: "muted" });
+  picker.toolbar.append(
+    h("span", { class: "scope-pane-spacer" }),
+    notice,
+    ...siteToolbar(host.site, (text) => {
+      notice.textContent = text;
+    }).elements,
+  );
+}
 picker.element.append(exporter.element);
 
 function setHistory(canUndo: boolean, canRedo: boolean): void {
@@ -132,10 +143,18 @@ body.append(
 
 function receive(message: ToPath): void {
   switch (message.type) {
-    case "routes":
+    case "routes": {
       picker.setRoutes(message.routes, message.files);
       exporter.setTargets(message.exports);
+      const [first] = message.routes;
+      const open = message.routes.some(
+        (entry) => entry.name === route?.name && entry.file === route.file,
+      );
+      if (host.site && first && !open) {
+        post({ type: "open", file: first.file, name: first.name });
+      }
       return;
+    }
     case "exported":
       exporter.show(message);
       return;

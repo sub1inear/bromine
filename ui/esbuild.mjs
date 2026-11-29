@@ -15,13 +15,13 @@ const APPS = [
     name: "path",
     title: "Bromine Path",
     icon: "milestone",
-    summary: "Draw and edit autonomous routes. Changes are written into your code.",
+    summary: "Draw autonomous routes on the field and copy the code into your project.",
   },
   {
     name: "scope",
     title: "Bromine Scope",
     icon: "pulse",
-    summary: "Lay out the field, graphs and console, with your routes on the field.",
+    summary: "Lay out the field, graphs and console, and see your Path routes on the field.",
   },
 ];
 const CODICONS = "node_modules/@vscode/codicons";
@@ -105,7 +105,7 @@ function landing() {
 <body class="builtin-theme">
 <main class="site-landing">
 <h1>Bromine</h1>
-<p class="muted">Open a project folder from your computer. Files stay on your computer.</p>
+<p class="muted">Nothing is uploaded. Your routes are kept in this browser.</p>
 ${cards}
 </main>
 </body>
