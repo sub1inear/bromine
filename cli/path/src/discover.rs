@@ -91,8 +91,8 @@ pub fn templates(project: &Path) -> Result<Vec<PathBuf>> {
 pub fn routes(project: &Path, dialect: &Dialect) -> Result<Vec<Route>> {
     let mut routes = Vec::new();
     for file in sources(project)? {
-        let source =
-            fs::read_to_string(&file).with_context(|| format!("reading {}", file.display()))?;
+        let bytes = fs::read(&file).with_context(|| format!("reading {}", file.display()))?;
+        let source = String::from_utf8_lossy(&bytes);
         let relative = file.strip_prefix(project).unwrap_or(&file);
         routes.extend(parse::routes(&source, relative, dialect)?);
     }
