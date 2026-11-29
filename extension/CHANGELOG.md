@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- New icon.
+
 ## 0.1.0
 
 - Bromine Sim is now part of this extension, which is renamed Bromine. Uninstall
