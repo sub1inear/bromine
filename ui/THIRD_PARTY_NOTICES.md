@@ -32,7 +32,21 @@ from the following third-party code:
   Microsoft Corporation. The icon font is licensed under
   [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)
   and its code under the MIT license. The UI ships `codicon.css` and
-  `codicon.ttf` unmodified, with their license, in `dist/codicons/`.
+  `codicon.ttf` unmodified, with their license, in `dist/codicons/`. The tab
+  and page icons in `dist/icons/` are its `pulse.svg` and `milestone.svg`
+  with the color filled in.
+- [browser_wasi_shim](https://github.com/bjorn3/browser_wasi_shim), Copyright
+  (c) bjorn3 and contributors, licensed under MIT or Apache-2.0 (used here
+  under MIT). It is bundled into the pages and runs the website's
+  `web/bromine_web.wasm`.
+- The website's `web/bromine_web.wasm` is built from `cli/web` in this
+  repository (Mozilla Public License 2.0) and the Rust crates it uses, listed
+  with their licenses in `cli/THIRD_PARTY_NOTICES.md`. It also contains
+  [tree-sitter](https://github.com/tree-sitter/tree-sitter) and
+  [tree-sitter-cpp](https://github.com/tree-sitter/tree-sitter-cpp), both
+  MIT licensed, and [wasi-libc](https://github.com/WebAssembly/wasi-libc),
+  licensed under Apache-2.0 WITH LLVM-exception, Apache-2.0 or MIT, with
+  parts from musl (MIT).
 
 The MIT license under which Visual Studio Code is distributed:
 
