@@ -24,6 +24,8 @@ const IMPORT_FILE_TYPES = ".txt";
 const { body, host } = startApp({ app: "path", title: "Bromine Path" });
 const field = new FieldView(DEFAULT_FIELD);
 const title = h("span");
+const routeFile = h("span", { class: "muted" });
+const PATH_SEPARATORS = /[\\/]/;
 const problem = h("span", { class: "error" });
 const position = h("span", { class: "muted" });
 
@@ -125,7 +127,7 @@ body.append(
     h("div", { class: "path-field" }, field.element, player.element),
     list.element,
   ),
-  h("div", { class: "app-status" }, title, problem, position),
+  h("div", { class: "app-status" }, title, routeFile, problem, position),
 );
 
 function receive(message: ToPath): void {
@@ -160,7 +162,11 @@ function receive(message: ToPath): void {
     select(selected);
     exporter.refresh();
   }
+  const file = message.file.split(PATH_SEPARATORS).pop() ?? message.file;
+  const line = route ? `:${String(route.range.line)}` : "";
   title.textContent = message.name;
+  routeFile.textContent = `${file}${line}`;
+  routeFile.title = message.file;
   problem.textContent = message.error ?? "";
 }
 

@@ -44,7 +44,7 @@ const PARTICLE_PX = 4;
 const PARTICLE_ALPHA = 0.5;
 const RAY_PX = 1.5;
 const RAY_END_PX = 3;
-const EMPTY_TEXT = "No pose, particle or ray topics yet";
+const EMPTY_TEXT = "No pose topics yet";
 const ROUTE_ALPHA = 0.7;
 
 function readSettings(value: unknown): FieldSettings {
