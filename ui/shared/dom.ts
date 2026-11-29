@@ -6,6 +6,9 @@
 
 export type Child = Node | string | false | null | undefined;
 
+const ARIA_LABEL = "aria-label";
+const LABELLED_BY_TITLE = new Set<string>(["select", "input", "textarea"]);
+
 export interface Props {
   readonly class?: string;
   readonly title?: string;
@@ -24,6 +27,9 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   }
   if (props.title) {
     element.title = props.title;
+    if (LABELLED_BY_TITLE.has(tag)) {
+      element.setAttribute(ARIA_LABEL, props.title);
+    }
   }
   if (props.onClick) {
     const onClick = props.onClick;

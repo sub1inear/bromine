@@ -264,6 +264,11 @@ body {
     background: var(--vscode-editorGroupHeader-tabsBackground, var(--vscode-sideBar-background));
 }
 
+.scope-tab-list {
+    display: flex;
+    align-items: stretch;
+}
+
 .scope-tab {
     display: flex;
     align-items: center;
@@ -376,8 +381,8 @@ body {
 .button.stop-button:hover:not(:disabled) {
     min-width: 96px;
     font-weight: 600;
-    color: var(--vscode-editor-background);
-    background: var(--vscode-errorForeground);
+    color: #ffffff;
+    background: #b91c1c;
 }
 
 .button.stop-button:hover:not(:disabled) {

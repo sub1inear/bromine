@@ -26,10 +26,13 @@ const TAB_NAME_PREFIX = "Tab ";
 const MIN_SIZE_FRACTION = 0.05;
 const ENTER_KEY = "Enter";
 const ESCAPE_KEY = "Escape";
+const ACTIVATE_KEY = "Enter";
+const CLOSE_KEY = "Delete";
 
 export class ScopeShell {
   readonly element: HTMLElement;
-  private readonly tabs = h("div", { class: "scope-tabs", attrs: { role: "tablist" } });
+  private readonly tabList = h("div", { class: "scope-tab-list", attrs: { role: "tablist" } });
+  private readonly tabs = h("div", { class: "scope-tabs" }, this.tabList);
   private readonly body = h("div", { class: "scope-tab-body" });
   private readonly mounted = new Map<string, Mounted>();
   private current: Layout;
@@ -90,36 +93,53 @@ export class ScopeShell {
     const active = this.activeTab();
     const closable = this.current.tabs.length > 1;
     const buttons = this.current.tabs.map((tab, index) => {
-      const label = h("span", { class: "scope-tab-label" }, tab.name);
-      const element = h(
-        "div",
+      const label = h(
+        "span",
         {
-          class: index === active ? "scope-tab active" : "scope-tab",
+          class: "scope-tab-label",
           attrs: { role: "tab", "aria-selected": String(index === active), tabindex: "0" },
         },
+        tab.name,
+      );
+      const element = h(
+        "div",
+        { class: index === active ? "scope-tab active" : "scope-tab", attrs: { role: "none" } },
         label,
       );
-      element.addEventListener("click", () => {
+      const activate = (): void => {
         if (index !== this.activeTab()) {
           this.update({ ...this.current, active: index });
         }
+      };
+      element.addEventListener("click", activate);
+      label.addEventListener("keydown", (event) => {
+        if (event.key === ACTIVATE_KEY) {
+          activate();
+        } else if (event.key === CLOSE_KEY && closable) {
+          this.closeTab(index);
+        }
       });
+      if (closable) {
+        label.setAttribute("aria-keyshortcuts", CLOSE_KEY);
+      }
       element.addEventListener("dblclick", () => {
         this.rename(index, label);
       });
       if (closable) {
-        element.append(
-          iconButton("close", `Close ${tab.name}`, () => {
-            this.closeTab(index);
-          }),
-        );
+        const close = iconButton("close", `Close ${tab.name} (${CLOSE_KEY})`, () => {
+          this.closeTab(index);
+        });
+        close.setAttribute("aria-hidden", "true");
+        close.tabIndex = -1;
+        element.append(close);
       }
       return element;
     });
     const add = iconButton("add", "New tab", () => {
       this.addTab();
     });
-    this.tabs.replaceChildren(...buttons, add);
+    this.tabList.replaceChildren(...buttons);
+    this.tabs.replaceChildren(this.tabList, add);
   }
 
   private rename(index: number, label: HTMLElement): void {

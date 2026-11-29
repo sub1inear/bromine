@@ -53,6 +53,7 @@ function page(name, title) {
 <meta http-equiv="Content-Security-Policy" content="${POLICY}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${title}</title>
+<link rel="icon" href="data:,">
 <base href="../">
 <link href="codicons/codicon.css" rel="stylesheet">
 <link href="shared/style.css" rel="stylesheet">

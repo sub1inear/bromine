@@ -22,6 +22,7 @@ export class TopicSelect {
     private readonly options: TopicSelectOptions,
   ) {
     this.element.title = options.placeholder;
+    this.element.setAttribute("aria-label", options.placeholder);
     this.element.addEventListener("change", () => {
       const name = this.element.value;
       if (name !== NO_TOPIC) {
