@@ -66,8 +66,10 @@ export class RouteIndex implements vscode.Disposable {
   private generation = 0;
   private timer: NodeJS.Timeout | undefined;
   private readonly changed = new vscode.EventEmitter<RouteList>();
+  private readonly failed = new vscode.EventEmitter<string>();
   private readonly subscriptions: vscode.Disposable[] = [];
   readonly onDidChange = this.changed.event;
+  readonly onDidFail = this.failed.event;
 
   constructor(
     private readonly cli: Cli,
@@ -132,6 +134,9 @@ export class RouteIndex implements vscode.Disposable {
       this.publish(generation, await this.overlay(disk));
     } catch (error) {
       this.log.warn(`path list ${root}: ${String(error)}`);
+      if (generation === this.generation) {
+        this.failed.fire(error instanceof Error ? error.message : String(error));
+      }
     }
   }
 
@@ -141,6 +146,7 @@ export class RouteIndex implements vscode.Disposable {
       subscription.dispose();
     }
     this.changed.dispose();
+    this.failed.dispose();
   }
 
   private root(): string | undefined {

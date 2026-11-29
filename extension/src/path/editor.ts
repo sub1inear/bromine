@@ -59,6 +59,9 @@ export class PathEditor implements vscode.Disposable {
       index.onDidChange((list) => {
         this.postRoutes(list);
       }),
+      index.onDidFail((reason) => {
+        this.post({ type: "error", message: `Could not list routes: ${reason}` });
+      }),
       vscode.window.onDidChangeActiveTextEditor((editor) => {
         if (editor?.document.uri.scheme === FILE_SCHEME) {
           this.lastEditor = editor;
