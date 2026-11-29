@@ -16,7 +16,12 @@
   into your code. It reads bromine-lib, LemLib and EZ-Template calls, previews
   routes, imports path.jerryio files and exports routes to another library or
   a template.
-- Bromine Scope has its layout and views but does not read robot data yet.
+- Bromine Scope shows your program's output from the brain or the simulator,
+  draws routes on the field, and lets you drag views between panes and tabs.
+  It does not read bromine-lib telemetry yet.
+- `bromine.upload.openTerminal` is replaced by `bromine.upload.afterUpload`,
+  which can open the Brain Terminal or Bromine Scope after an upload.
+- Path and Scope also run at https://sub1inear.github.io/bromine/.
 
 ## Bromine OS 0.0.3
 

@@ -17,7 +17,7 @@ const ESCAPE_KEY = "Escape";
 const EDITABLE_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 const UNDO_KEY = "z";
 const REDO_KEY = "y";
-const DISCONNECTED_TEXT = "Disconnected from bromine ui";
+const DISCONNECTED_TEXT = "Disconnected from the host";
 const EXPORT_TARGET_KEY = "exportTarget";
 const IMPORT_FILE_TYPES = ".txt";
 

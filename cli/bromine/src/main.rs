@@ -16,10 +16,6 @@ mod make;
 mod output;
 mod scratch;
 mod shim;
-mod ui_bundle;
-mod ui_server;
-mod ui_state;
-mod websocket;
 
 use std::process::ExitCode;
 

@@ -54,7 +54,7 @@ pub fn route_dialect(choice: &DialectArg, start: &Path) -> &'static Dialect {
 
 fn serve(args: PathServeArgs) -> Result<()> {
     if !args.stdio {
-        bail!("only --stdio is supported; bromine ui path serves the browser");
+        bail!("only --stdio is supported");
     }
     let dialect_for = |file: &Path| route_dialect(&args.dialect, file);
     let mut stdout = io::stdout().lock();

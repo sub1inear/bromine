@@ -25,9 +25,17 @@ enum App {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase")]
 enum Call {
-    Start { app: App, project: PathBuf },
-    Receive { app: App, message: serde_json::Value },
-    Poll { app: App },
+    Start {
+        app: App,
+        project: PathBuf,
+    },
+    Receive {
+        app: App,
+        message: serde_json::Value,
+    },
+    Poll {
+        app: App,
+    },
 }
 
 #[derive(Serialize)]

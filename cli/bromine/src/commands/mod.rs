@@ -13,7 +13,6 @@ mod serial;
 mod shim;
 mod terminal;
 mod toolchain;
-mod ui;
 mod upload;
 mod v5;
 
@@ -45,7 +44,6 @@ pub fn run(command: Command, options: TemplateOptions, out: &Output) -> Result<(
         Command::Doctor(args) => doctor::doctor(args, out),
         Command::Path(command) => path::run(command, out),
         Command::Scope(command) => scope::run(command, out),
-        Command::Ui(args) => ui::ui(args, out),
     }
 }
 

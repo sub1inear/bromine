@@ -115,15 +115,22 @@ or for your own `.path-template.json` template.
 
 ## Bromine Scope
 
-Bromine Scope is a telemetry viewer for bromine-lib. It does not read data
-from a robot yet, so for now you can arrange its field, line graph, table,
-console, devices, statistics and timeline views in tabs and split panes, and
-save layouts by name.
+Bromine Scope shows what your program prints. It reads from the brain over USB
+or the controller radio, or from the simulator. Open it with the Scope button
+on a device card in the Bromine view or with Sim in Scope. To open it after
+every upload, set `bromine.upload.afterUpload` to `scope`. Telemetry from
+bromine-lib comes later.
+
+Views sit in tabs and split panes. Drag a view by its header onto another view
+to move it there, or onto a tab to move it to that tab. Tabs can be dragged to
+reorder them. The Field view can draw any route in the project.
 
 ## In a browser
 
-With the `bromine` command line tool, `bromine ui path` and `bromine ui scope`
-open Path and Scope in your browser. Only this computer can reach them.
+Path and Scope also run at https://sub1inear.github.io/bromine/ in Chrome or
+Edge. Open your project folder and Path edits the files in place. Nothing
+leaves your computer. Other browsers can open a folder but cannot save
+changes. In the browser a view can also open in its own window.
 
 ## License
 
