@@ -728,7 +728,7 @@
     "pin-cli": "node pin-cli.mjs",
     "vsix": "vsce package --no-dependencies",
     "publish-marketplace": "vsce publish --oidc --no-dependencies --packagePath",
-    "publish-open-vsx": "ovsx publish --no-dependencies --packagePath"
+    "publish-open-vsx": "ovsx publish --trusted-publishing --no-dependencies --packagePath"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

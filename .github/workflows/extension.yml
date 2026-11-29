@@ -116,6 +116,4 @@ jobs:
         run: npm run publish-marketplace -- dist-vsix/*.vsix
 
       - name: Publish to Open VSX
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: npm run publish-open-vsx -- dist-vsix/*.vsix
