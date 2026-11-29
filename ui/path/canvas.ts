@@ -1,5 +1,5 @@
 import type { FieldDescription, Point } from "../shared/field/description";
-import { drawRobot } from "../shared/field/robot";
+import { drawRobot, ROBOT_SIZE } from "../shared/field/robot";
 import type { FieldView } from "../shared/field/view";
 import { themeColor } from "../shared/theme";
 import {
@@ -13,7 +13,6 @@ import {
 } from "./geometry";
 import type { Edit, Route } from "./protocol";
 import { alongRail, segmentsOf, type Stop, stopsOf, travelOnRail } from "./route";
-import { ROBOT_SIZE } from "./robot";
 
 export interface RouteCanvasEvents {
   readonly select: (segment: number | null) => void;

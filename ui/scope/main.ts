@@ -1,7 +1,10 @@
 import { startApp } from "../shared/app";
 import { h, iconButton } from "../shared/dom";
-import { TimeCursor } from "./cursor";
+import { RangeSelection, TimeCursor } from "./cursor";
+import { ScopeData } from "./data";
+import { formatTime } from "./format";
 import { defaultLayout, type Layout, readLayout, readLayouts } from "./layout";
+import type { Source, SourceKind, ToScope } from "./model";
 import { ScopeShell } from "./shell";
 
 const LAYOUT_KEY = "layout";
@@ -10,14 +13,22 @@ const NO_LAYOUT = "";
 const SAVED_PLACEHOLDER = "Saved layouts";
 const LIVE_TEXT = "Cursor: live";
 const DISCONNECTED_TEXT = "Disconnected from bromine ui";
-const TIME_DIGITS = 3;
+const NO_SOURCE_TEXT = "No source";
+const SOURCE_LABELS: Readonly<Record<SourceKind, string>> = {
+  usb: "USB",
+  radio: "Controller radio",
+  sim: "Simulator",
+  log: "Log file",
+};
 
 const { body, host } = startApp({ app: "scope", title: "Bromine Scope", icon: "pulse" });
 const cursor = new TimeCursor();
+const selection = new RangeSelection();
+const data = new ScopeData();
 const saved = readLayouts(host.loadState(LAYOUTS_KEY));
 
 const shell = new ScopeShell(
-  { host, cursor },
+  { host, cursor, selection, data },
   readLayout(host.loadState(LAYOUT_KEY)) ?? defaultLayout(),
   (layout) => {
     host.saveState(LAYOUT_KEY, layout);
@@ -78,10 +89,29 @@ select.addEventListener("change", () => {
 name.addEventListener("input", refreshSave);
 fillLayouts(NO_LAYOUT);
 
+const sourceText = h("span", {}, NO_SOURCE_TEXT);
 const cursorText = h("span", { class: "muted" }, LIVE_TEXT);
 const problem = h("span", { class: "error" });
 cursor.onChange((time) => {
-  cursorText.textContent = time === null ? LIVE_TEXT : `Cursor: ${time.toFixed(TIME_DIGITS)} s`;
+  cursorText.textContent = time === null ? LIVE_TEXT : `Cursor: ${formatTime(time)}`;
+});
+
+function describeSource(source: Source | null, live: boolean): string {
+  if (!source) {
+    return NO_SOURCE_TEXT;
+  }
+  const kind = SOURCE_LABELS[source.kind];
+  return `${kind}: ${source.name}${live ? " (live)" : ""}`;
+}
+
+host.onMessage((message) => {
+  const received = message as ToScope;
+  data.receive(received);
+  if (received.type === "session") {
+    cursor.set(null);
+    selection.set(null);
+    sourceText.textContent = describeSource(received.source, received.live);
+  }
 });
 host.onStatus((status) => {
   problem.textContent = status === "closed" ? DISCONNECTED_TEXT : "";
@@ -94,5 +124,5 @@ body.append(
     h("div", { class: "app-toolbar" }, select, name, saveButton, deleteButton),
   ),
   shell.element,
-  h("div", { class: "app-status" }, cursorText, problem),
+  h("div", { class: "app-status" }, sourceText, cursorText, problem),
 );

@@ -372,11 +372,254 @@ body {
     overflow: hidden;
 }
 
-.scope-empty {
+.scope-view {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.scope-view-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px var(--gap);
+    padding: 4px var(--gap);
+    border-bottom: 1px solid var(--vscode-panel-border);
+}
+
+.scope-view-toolbar > .dropdown,
+.scope-view-toolbar > .input {
+    width: auto;
+    max-width: 220px;
+}
+
+.scope-view-toolbar > .scope-number-input {
+    width: 64px;
+}
+
+.scope-view-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+.scope-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.scope-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 2px 0 6px;
+    border: 1px solid var(--vscode-panel-border);
+    border-radius: 2px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.scope-chip.off {
+    opacity: 0.6;
+}
+
+.scope-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+}
+
+.scope-plot {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.scope-plot-canvas {
+    position: absolute;
+    inset: 0;
+    touch-action: none;
+}
+
+.scope-plot-follow[hidden] {
+    display: none;
+}
+
+.scope-plot-follow {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    background: var(--vscode-editor-background);
+}
+
+.scope-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.scope-table th,
+.scope-table td {
+    padding: 2px var(--gap);
+    text-align: left;
+    border-bottom: 1px solid var(--vscode-panel-border);
+}
+
+.scope-table th {
+    position: sticky;
+    top: 0;
+    font-weight: 600;
+    background: var(--vscode-sideBar-background);
+}
+
+.scope-console-scroll {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    font-family: var(--vscode-editor-font-family);
+}
+
+.scope-console-spacer {
+    position: relative;
+}
+
+.scope-console-empty {
+    padding: var(--gap);
+}
+
+.scope-record {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    gap: var(--gap);
+    height: 20px;
+    padding: 0 var(--gap);
+    line-height: 20px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.scope-record:hover {
+    background: var(--vscode-list-hoverBackground);
+}
+
+.scope-record.current {
+    background: var(--vscode-list-activeSelectionBackground);
+}
+
+.scope-record-time {
+    flex: 0 0 auto;
+    color: var(--vscode-descriptionForeground);
+    font-variant-numeric: tabular-nums;
+}
+
+.scope-record-level {
+    flex: 0 0 40px;
+}
+
+.scope-record-tag {
+    flex: 0 0 64px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--vscode-textLink-foreground);
+}
+
+.scope-record-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.scope-record-source {
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.scope-record.level-debug .scope-record-level {
+    color: var(--vscode-descriptionForeground);
+}
+
+.scope-record.level-warn .scope-record-level {
+    color: var(--vscode-charts-yellow);
+}
+
+.scope-record.level-error .scope-record-level {
+    color: var(--vscode-errorForeground);
+}
+
+.scope-devices {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: var(--gap);
+    padding: var(--gap);
+}
+
+.scope-device {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--gap);
+    border: 1px solid var(--vscode-panel-border);
+    border-radius: 2px;
+    font-variant-numeric: tabular-nums;
+}
+
+.scope-device.disconnected {
+    opacity: 0.6;
+}
+
+.scope-device.faulted {
+    border-color: var(--vscode-errorForeground);
+}
+
+.scope-device-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+}
+
+.scope-device-reading {
+    display: flex;
+    justify-content: space-between;
+}
+
+.scope-device-faults {
+    margin: 0;
+    padding-left: 16px;
+    color: var(--vscode-errorForeground);
+}
+
+.scope-statistics {
     display: flex;
     flex: 1;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
+    min-height: 0;
+}
+
+.scope-summary {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-content: start;
+    gap: 2px var(--gap);
+    margin: 0;
+    padding: var(--gap);
+    font-variant-numeric: tabular-nums;
+}
+
+.scope-summary dt {
     color: var(--vscode-descriptionForeground);
+}
+
+.scope-summary dd {
+    margin: 0;
+    text-align: right;
 }

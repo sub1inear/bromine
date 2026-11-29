@@ -1,11 +1,25 @@
 import type { HostBridge } from "../shared/bridge";
-import { h, icon } from "../shared/dom";
-import type { TimeCursor } from "./cursor";
+import type { RangeSelection, TimeCursor } from "./cursor";
+import type { ScopeData } from "./data";
 import type { ViewKind } from "./layout";
+import { ConsoleView } from "./views/console";
+import { DevicesView } from "./views/devices";
+import { FieldScopeView } from "./views/field";
+import { GraphView } from "./views/graph";
+import { StatisticsView } from "./views/statistics";
+import { TableView } from "./views/table";
+import { TimelineView } from "./views/timeline";
 
 export interface ViewContext {
   readonly host: HostBridge;
   readonly cursor: TimeCursor;
+  readonly selection: RangeSelection;
+  readonly data: ScopeData;
+}
+
+export interface ViewSettings {
+  readonly value: unknown;
+  save(value: unknown): void;
 }
 
 export interface ScopeView {
@@ -28,25 +42,22 @@ export const VIEW_INFO: Readonly<Record<ViewKind, ViewInfo>> = {
   timeline: { label: "Timeline", icon: "history" },
 };
 
-const NO_DATA = "No data yet";
+type ViewFactory = new (context: ViewContext, settings: ViewSettings) => ScopeView;
 
-export function createView(kind: ViewKind, context: ViewContext): ScopeView {
-  const info = VIEW_INFO[kind];
-  const time = h("span", { class: "muted" });
-  const showTime = (value: number | null): void => {
-    time.textContent = value === null ? "" : `${value.toFixed(3)} s`;
-  };
-  showTime(context.cursor.time);
-  const stop = context.cursor.onChange(showTime);
-  const element = h(
-    "div",
-    { class: "scope-empty" },
-    icon(info.icon),
-    h("span", {}, `${info.label}: ${NO_DATA}`),
-    time,
-  );
-  return {
-    element,
-    dispose: stop,
-  };
+const VIEWS: Readonly<Record<ViewKind, ViewFactory>> = {
+  field: FieldScopeView,
+  graph: GraphView,
+  table: TableView,
+  console: ConsoleView,
+  devices: DevicesView,
+  statistics: StatisticsView,
+  timeline: TimelineView,
+};
+
+export function createView(
+  kind: ViewKind,
+  context: ViewContext,
+  settings: ViewSettings,
+): ScopeView {
+  return new VIEWS[kind](context, settings);
 }

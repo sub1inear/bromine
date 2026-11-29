@@ -5,6 +5,7 @@ import {
   newTab,
   type Pane,
   setKind,
+  setSettings,
   setSizes,
   splitView,
   type SplitPane,
@@ -18,6 +19,7 @@ import { createView, type ScopeView, VIEW_INFO, type ViewContext } from "./views
 interface Mounted {
   readonly kind: ViewKind;
   readonly view: ScopeView;
+  readonly saved: { settings: unknown };
 }
 
 const TAB_NAME_PREFIX = "Tab ";
@@ -181,13 +183,34 @@ export class ScopeShell {
 
   private mount(pane: ViewPane): ScopeView {
     const existing = this.mounted.get(pane.id);
-    if (existing?.kind === pane.kind) {
+    if (existing?.kind === pane.kind && existing.saved.settings === pane.settings) {
       return existing.view;
     }
     existing?.view.dispose();
-    const view = createView(pane.kind, this.context);
-    this.mounted.set(pane.id, { kind: pane.kind, view });
+    const saved = { settings: pane.settings };
+    const view = createView(pane.kind, this.context, {
+      value: pane.settings,
+      save: (settings) => {
+        saved.settings = settings;
+        this.saveSettings(pane.id, settings);
+      },
+    });
+    this.mounted.set(pane.id, { kind: pane.kind, view, saved });
     return view;
+  }
+
+  private saveSettings(id: string, settings: unknown): void {
+    const root = this.root();
+    if (!root) {
+      return;
+    }
+    const active = this.activeTab();
+    const updated = setSettings(root, id, settings);
+    const tabs = this.current.tabs.map((tab, index) =>
+      index === active ? { ...tab, root: updated } : tab,
+    );
+    this.current = { ...this.current, tabs };
+    this.changed(this.current);
   }
 
   private root(): Pane | undefined {

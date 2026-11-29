@@ -1,3 +1,5 @@
+import { isRecord } from "./read";
+
 export const VIEW_KINDS = [
   "field",
   "graph",
@@ -15,6 +17,7 @@ export interface ViewPane {
   readonly type: "view";
   readonly id: string;
   readonly kind: ViewKind;
+  readonly settings?: unknown;
 }
 
 export interface SplitPane {
@@ -47,6 +50,11 @@ export function newId(): string {
 
 export function viewPane(kind: ViewKind): ViewPane {
   return { type: "view", id: newId(), kind };
+}
+
+function copyView(pane: ViewPane): ViewPane {
+  const copy = viewPane(pane.kind);
+  return pane.settings === undefined ? copy : { ...copy, settings: pane.settings };
 }
 
 function splitPane(direction: Direction, children: readonly Pane[]): SplitPane {
@@ -109,7 +117,7 @@ export function splitView(root: Pane, id: string, direction: Direction): Pane {
     const size = (pane.sizes[index] ?? EQUAL_SIZE) / 2;
     const children = [...pane.children];
     const sizes = [...pane.sizes];
-    children.splice(index + 1, 0, viewPane(target.kind));
+    children.splice(index + 1, 0, copyView(target));
     sizes.splice(index, 1, size, size);
     return { ...pane, children, sizes };
   };
@@ -125,7 +133,7 @@ export function splitView(root: Pane, id: string, direction: Direction): Pane {
     }
     if (pane.type === "view" && pane.id === id) {
       inserted = true;
-      return splitPane(direction, [pane, viewPane(pane.kind)]);
+      return splitPane(direction, [pane, copyView(pane)]);
     }
     return pane;
   });
@@ -138,8 +146,19 @@ export function closeView(root: Pane, id: string): Pane | null {
 
 export function setKind(root: Pane, id: string, kind: ViewKind): Pane {
   return (
-    mapPane(root, (pane) => (pane.type === "view" && pane.id === id ? { ...pane, kind } : pane)) ??
-    root
+    mapPane(root, (pane) =>
+      pane.type === "view" && pane.id === id && pane.kind !== kind
+        ? { type: "view", id, kind }
+        : pane,
+    ) ?? root
+  );
+}
+
+export function setSettings(root: Pane, id: string, settings: unknown): Pane {
+  return (
+    mapPane(root, (pane) =>
+      pane.type === "view" && pane.id === id ? { ...pane, settings } : pane,
+    ) ?? root
   );
 }
 
@@ -155,10 +174,6 @@ export function viewsOf(pane: Pane): ViewPane[] {
   return pane.type === "view" ? [pane] : pane.children.flatMap(viewsOf);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function isViewKind(value: unknown): value is ViewKind {
   return VIEW_KINDS.some((kind) => kind === value);
 }
@@ -169,7 +184,11 @@ function readPane(value: unknown): Pane | null {
   }
   const id = typeof value.id === "string" ? value.id : newId();
   if (value.type === "view") {
-    return isViewKind(value.kind) ? { type: "view", id, kind: value.kind } : null;
+    if (!isViewKind(value.kind)) {
+      return null;
+    }
+    const view: ViewPane = { type: "view", id, kind: value.kind };
+    return value.settings === undefined ? view : { ...view, settings: value.settings };
   }
   const direction = value.direction;
   if (value.type !== "split" || (direction !== "row" && direction !== "column")) {

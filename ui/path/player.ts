@@ -1,9 +1,8 @@
-import { drawRobot } from "../shared/field/robot";
+import { drawRobot, ROBOT_SIZE } from "../shared/field/robot";
 import type { FieldView } from "../shared/field/view";
 import { h, iconButton } from "../shared/dom";
 import { frameAt, type Timeline, timelineOf } from "./preview";
 import type { Route } from "./protocol";
-import { ROBOT_SIZE } from "./robot";
 
 const MILLISECONDS_PER_SECOND = 1000;
 const TIME_DIGITS = 1;

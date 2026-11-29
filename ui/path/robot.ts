@@ -1,5 +1,3 @@
-import type { RobotSize } from "../shared/field/robot";
-
 const SECONDS_PER_MINUTE = 60;
 
 export interface Drivetrain {
@@ -9,8 +7,6 @@ export interface Drivetrain {
   readonly acceleration: number;
   readonly settle: number;
 }
-
-export const ROBOT_SIZE: RobotSize = { width: 18, length: 18 };
 
 export const DRIVETRAIN: Drivetrain = {
   trackWidth: 12,
