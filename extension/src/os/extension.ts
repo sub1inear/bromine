@@ -32,6 +32,7 @@ export interface OsServices {
   readonly cliReady: () => Promise<void>;
   readonly log: vscode.LogOutputChannel;
   readonly projects: Projects;
+  readonly devices: Devices;
   readonly started: Promise<void>;
 }
 
@@ -110,5 +111,5 @@ export function activate(context: vscode.ExtensionContext): OsServices {
   const started = refresh().then(() => {
     intelliSense.start();
   });
-  return { cli, cliReady: () => bootstrap.cliReady(), log, projects, started };
+  return { cli, cliReady: () => bootstrap.cliReady(), log, projects, devices, started };
 }

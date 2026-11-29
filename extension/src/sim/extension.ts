@@ -492,6 +492,14 @@ export function activate(context: vscode.ExtensionContext) {
     simTerminal.show();
   });
 
+  const runInScope = vscode.commands.registerCommand("bromine.sim.scope", async () => {
+    const sim = await buildSim();
+    if (!sim) {
+      return;
+    }
+    await vscode.commands.executeCommand("bromine.scope.program", { program: sim.exe });
+  });
+
   const debug = vscode.commands.registerCommand("bromine.sim.debug", async () => {
     const debuggerType = await pickDebugger();
     if (!debuggerType) {
@@ -519,6 +527,7 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     watcher,
     run,
+    runInScope,
     debug,
     vscode.workspace.onDidChangeWorkspaceFolders(updateProjects),
     vscode.window.onDidCloseTerminal((terminal) => {

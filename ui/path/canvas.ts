@@ -1,7 +1,8 @@
 import type { FieldDescription, Point } from "../shared/field/description";
-import { drawRobot, ROBOT_SIZE } from "../shared/field/robot";
+import { ROBOT_SIZE } from "../shared/field/robot";
 import type { FieldView } from "../shared/field/view";
 import { themeColor } from "../shared/theme";
+import { drawStops, PATH_COLOR, READ_ONLY_COLOR, WAYPOINT_RADIUS_PX } from "./draw";
 import {
   axisReferences,
   boundHeading,
@@ -42,12 +43,9 @@ type Hit = { readonly stop: Stop; readonly handle: boolean };
 
 const LEFT_BUTTON = 0;
 const RIGHT_BUTTON = 2;
-const PATH_LINE_PX = 2;
 const AIM_LINE_PX = 1;
-const AIM_DASH_PX = 4;
 const GUIDE_LINE_PX = 1;
 const GUIDE_DASH_PX = 6;
-const WAYPOINT_RADIUS_PX = 5;
 const SELECTED_RADIUS_PX = 7;
 const HIT_RADIUS_PX = 10;
 const HANDLE_RADIUS_PX = 5;
@@ -58,9 +56,7 @@ const GUIDE_EXTENT_IN = 400;
 const POSITION_STEP_IN = 0.1;
 const HEADING_STEP_DEG = 0.1;
 const HEADING_SNAP_DEG = 15;
-const PATH_COLOR = "charts-green";
 const SELECTED_COLOR = "charts-orange";
-const READ_ONLY_COLOR = "descriptionForeground";
 const GUIDE_COLOR = "charts-purple";
 const POINTER_CURSOR = "pointer";
 const GRAB_CURSOR = "grabbing";
@@ -386,57 +382,12 @@ export class RouteCanvas {
     if (!this.route) {
       return;
     }
-    const view = this.view;
     const stops = this.stops();
-    const colorOf = (stop: Stop): string => themeColor(this.colorName(stop));
     this.drawGuides(context);
-    let last: Stop | undefined;
-    for (const stop of stops) {
-      if (stop.kind === "position") {
-        if (last) {
-          context.strokeStyle = themeColor(stop.editable ? PATH_COLOR : READ_ONLY_COLOR);
-          context.lineWidth = view.pixels(PATH_LINE_PX);
-          context.setLineDash([]);
-          context.beginPath();
-          context.moveTo(last.x, last.y);
-          context.lineTo(stop.x, stop.y);
-          context.stroke();
-        }
-        last = stop;
-      } else if (stop.kind === "aim" && last) {
-        context.strokeStyle = colorOf(stop);
-        context.lineWidth = view.pixels(AIM_LINE_PX);
-        context.setLineDash([view.pixels(AIM_DASH_PX), view.pixels(AIM_DASH_PX)]);
-        context.beginPath();
-        context.moveTo(last.x, last.y);
-        context.lineTo(stop.x, stop.y);
-        context.stroke();
-      }
-    }
-    context.setLineDash([]);
-    for (const stop of stops) {
-      const color = colorOf(stop);
-      if (stop.heading !== null) {
-        const pose = { x: stop.x, y: stop.y, heading: stop.heading };
-        drawRobot(context, view, pose, ROBOT_SIZE, this.colorName(stop));
-      }
-      if (stop.kind === "turn") {
-        continue;
-      }
-      const radius = view.pixels(
-        stop.segment === this.selected ? SELECTED_RADIUS_PX : WAYPOINT_RADIUS_PX,
-      );
-      context.beginPath();
-      context.arc(stop.x, stop.y, radius, 0, Math.PI * 2);
-      if (stop.kind === "aim") {
-        context.strokeStyle = color;
-        context.lineWidth = view.pixels(PATH_LINE_PX);
-        context.stroke();
-      } else {
-        context.fillStyle = color;
-        context.fill();
-      }
-    }
+    drawStops(context, this.view, stops, {
+      color: (stop) => this.colorName(stop),
+      radius: (stop) => (stop.segment === this.selected ? SELECTED_RADIUS_PX : WAYPOINT_RADIUS_PX),
+    });
     for (const stop of stops) {
       if (stop.segment === this.selected && stop.editable) {
         this.drawHandle(context, stop);

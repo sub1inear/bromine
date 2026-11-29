@@ -8,7 +8,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   activateSim(context);
   const os = activateOs(context);
   activatePath(context, os);
-  activateScope(context);
+  activateScope(context, os);
   await os.started;
 }
 

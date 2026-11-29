@@ -1,4 +1,5 @@
 import type { Point, Pose } from "../shared/field/description";
+import type { Route, RouteEntry } from "../path/protocol";
 
 export const TOPIC_KINDS = ["number", "boolean", "text", "pose", "poses", "segments"] as const;
 
@@ -85,6 +86,22 @@ export type ToScope =
   | ({ readonly type: "devices" } & DeviceSnapshot)
   | { readonly type: "events"; readonly events: readonly TimelineEvent[] };
 
+export interface RouteKey {
+  readonly file: string;
+  readonly name: string;
+}
+
+export type ToScopeHost =
+  | { readonly type: "routes"; readonly routes: readonly RouteEntry[] }
+  | ({
+      readonly type: "overlay";
+      readonly route: Route | null;
+      readonly error: string | null;
+    } & RouteKey)
+  | { readonly type: "error"; readonly message: string };
+
 export type StopReason = "button" | "escape" | "space" | "blur" | "hidden" | "close";
 
-export type FromScope = { readonly type: "stop"; readonly reason: StopReason };
+export type FromScope =
+  | { readonly type: "stop"; readonly reason: StopReason }
+  | { readonly type: "watchRoutes"; readonly routes: readonly RouteKey[] };

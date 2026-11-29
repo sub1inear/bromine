@@ -147,6 +147,7 @@ dependencies = [
  "base64 0.23.1",
  "bromine-path",
  "bromine-project",
+ "bromine-scope",
  "bromine-serial",
  "bromine-toolchain",
  "clap",
@@ -183,6 +184,16 @@ dependencies = [
  "serde",
  "serde_json",
  "zip",
+]
+
+[[package]]
+name = "bromine-scope"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "bromine-path",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

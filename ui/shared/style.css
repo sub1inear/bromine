@@ -18,20 +18,6 @@ body {
     height: 100%;
 }
 
-.app-header {
-    display: flex;
-    align-items: center;
-    gap: var(--gap);
-    min-height: 35px;
-    padding: 0 var(--gap);
-    border-bottom: 1px solid var(--vscode-panel-border);
-    background: var(--vscode-sideBar-background);
-}
-
-.app-title {
-    font-weight: 600;
-}
-
 .app-body {
     position: relative;
     display: flex;
@@ -414,6 +400,17 @@ body {
 
 .scope-view-toolbar > .scope-number-input {
     width: 64px;
+}
+
+.scope-route-error {
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.scope-route-error:empty {
+    display: none;
 }
 
 .scope-view-scroll {

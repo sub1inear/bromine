@@ -39,7 +39,7 @@ enum FromPath {
 }
 
 #[derive(Serialize)]
-struct RouteEntry {
+pub struct RouteEntry {
     name: String,
     file: PathBuf,
     label: PathBuf,
@@ -56,6 +56,19 @@ struct SourceFile {
 pub struct ExportTarget {
     pub to: String,
     pub label: String,
+}
+
+pub fn route_entries(project: &Path, listing: &Listing) -> Vec<RouteEntry> {
+    listing
+        .routes
+        .iter()
+        .map(|route| RouteEntry {
+            name: route.name.clone(),
+            file: project.join(&route.file),
+            label: route.file.clone(),
+            line: route.line,
+        })
+        .collect()
 }
 
 pub fn export_targets(project: &Path, templates: &[PathBuf]) -> Vec<ExportTarget> {
@@ -123,7 +136,7 @@ enum Step {
     Redo,
 }
 
-type Stamp = (PathBuf, Option<SystemTime>, u64);
+pub type Stamp = (PathBuf, Option<SystemTime>, u64);
 
 pub struct PathHost {
     project: PathBuf,
@@ -156,7 +169,7 @@ fn write(file: &Path, text: &str) -> Result<()> {
     })
 }
 
-fn stamps(project: &Path) -> Vec<Stamp> {
+pub fn stamps(project: &Path) -> Vec<Stamp> {
     discover::sources(project)
         .unwrap_or_default()
         .into_iter()
@@ -307,16 +320,7 @@ impl PathHost {
 
     fn routes(&self, listing: Listing) -> ToPath {
         ToPath::Routes {
-            routes: listing
-                .routes
-                .into_iter()
-                .map(|route| RouteEntry {
-                    name: route.name,
-                    file: self.project.join(&route.file),
-                    label: route.file,
-                    line: route.line,
-                })
-                .collect(),
+            routes: route_entries(&self.project, &listing),
             files: listing
                 .files
                 .into_iter()

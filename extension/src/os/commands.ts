@@ -46,7 +46,10 @@ const RESERVED_NAMES = [".", ".."];
 const DOCTOR_KIND = "doctor";
 const SECTION = "bromine";
 const SAVE_SETTING = "build.saveFiles";
-const TERMINAL_SETTING = "upload.openTerminal";
+const AFTER_UPLOAD_SETTING = "upload.afterUpload";
+const OPEN_TERMINAL = "terminal";
+const OPEN_SCOPE = "scope";
+const SCOPE_BRAIN_COMMAND = "bromine.scope.brain";
 const CLEAR_SETTING = "upload.clearTerminal";
 const DOCTOR_ICONS: Readonly<Record<string, string>> = {
   ok: "pass",
@@ -321,8 +324,11 @@ export class Commands implements vscode.Disposable {
     if (await this.task(`Uploading ${project.name}`, args, { project })) {
       this.activity.succeed(`Uploaded ${project.name}`);
       this.hooks.deviceChanged(port[0]);
-      if (vscode.workspace.getConfiguration(SECTION).get<boolean>(TERMINAL_SETTING, false)) {
+      const after = vscode.workspace.getConfiguration(SECTION).get<string>(AFTER_UPLOAD_SETTING);
+      if (after === OPEN_TERMINAL) {
         void this.hooks.openTerminal();
+      } else if (after === OPEN_SCOPE) {
+        void vscode.commands.executeCommand(SCOPE_BRAIN_COMMAND, { port: port[0] });
       }
     }
   }

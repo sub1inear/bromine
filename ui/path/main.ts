@@ -21,7 +21,7 @@ const DISCONNECTED_TEXT = "Disconnected from bromine ui";
 const EXPORT_TARGET_KEY = "exportTarget";
 const IMPORT_FILE_TYPES = ".txt";
 
-const { body, host } = startApp({ app: "path", title: "Bromine Path", icon: "milestone" });
+const { body, host } = startApp({ app: "path", title: "Bromine Path" });
 const field = new FieldView(DEFAULT_FIELD);
 const title = h("span");
 const problem = h("span", { class: "error" });

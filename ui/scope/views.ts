@@ -1,6 +1,7 @@
 import type { HostBridge } from "../shared/bridge";
 import type { RangeSelection, TimeCursor } from "./cursor";
 import type { ScopeData } from "./data";
+import type { RouteOverlays } from "./routes";
 import type { ViewKind } from "./layout";
 import { ConsoleView } from "./views/console";
 import { DevicesView } from "./views/devices";
@@ -15,6 +16,7 @@ export interface ViewContext {
   readonly cursor: TimeCursor;
   readonly selection: RangeSelection;
   readonly data: ScopeData;
+  readonly routes: RouteOverlays;
 }
 
 export interface ViewSettings {

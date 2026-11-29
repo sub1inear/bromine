@@ -15,6 +15,9 @@ const CODICON_CSS = "codicon.css";
 const SHARED = "shared";
 const STYLE = "style.css";
 const SCRIPT = "main.js";
+const ICONS = "icons";
+const LIGHT_ICON_SUFFIX = "-light.svg";
+const DARK_ICON_SUFFIX = "-dark.svg";
 const NONCE_BYTES = 16;
 const STATE_KEY_PREFIX = "bromine.ui.";
 const SCRIPT_OPEN = /</g;
@@ -128,6 +131,11 @@ export class UiPanel implements vscode.Disposable {
         localResourceRoots: [vscode.Uri.joinPath(extension, DIST, UI)],
       },
     );
+    const icons = vscode.Uri.joinPath(extension, DIST, UI, ICONS);
+    panel.iconPath = {
+      light: vscode.Uri.joinPath(icons, `${app}${LIGHT_ICON_SUFFIX}`),
+      dark: vscode.Uri.joinPath(icons, `${app}${DARK_ICON_SUFFIX}`),
+    };
     panel.webview.html = uiHtml(panel.webview, extension, app, storedState(context, app));
     const created = new UiPanel(app, panel, context);
     open.set(app, created);

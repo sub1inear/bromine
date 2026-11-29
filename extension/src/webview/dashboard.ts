@@ -168,9 +168,16 @@ function projectPart(state: DashboardState): Child[] {
     ),
     h(
       "div",
-      { class: "button-row columns-2" },
+      { class: "button-row columns-3" },
       action("Run Sim", "vm-running", "bromine.sim.run"),
+      action("Sim in Scope", "pulse", "bromine.sim.scope"),
       action("Debug Sim", "debug-alt", "bromine.sim.debug"),
+    ),
+    h(
+      "div",
+      { class: "button-row columns-2" },
+      action("Path", "milestone", "bromine.path.open"),
+      action("Scope", "pulse", "bromine.scope.open"),
     ),
     h("div", { class: "rows" }, ...buildRows(active)),
   ];
@@ -282,6 +289,9 @@ function deviceBlock(device: DeviceView, state: DashboardState): HTMLElement {
       { class: "button-row" },
       button("Terminal", "terminal", () => {
         run("bromine.terminal");
+      }),
+      button("Scope", "pulse", () => {
+        run("bromine.scope.brain");
       }),
       button(
         "Screenshot",

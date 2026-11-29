@@ -6,8 +6,8 @@ const watch = process.argv.includes("--watch");
 
 const DIST = "dist";
 const APPS = [
-  { name: "path", title: "Bromine Path" },
-  { name: "scope", title: "Bromine Scope" },
+  { name: "path", title: "Bromine Path", icon: "milestone" },
+  { name: "scope", title: "Bromine Scope", icon: "pulse" },
 ];
 const CODICONS = "node_modules/@vscode/codicons";
 const CODICON_FILES = [
@@ -16,6 +16,9 @@ const CODICON_FILES = [
   ["LICENSE", "LICENSE"],
 ];
 const COPIED_FILES = ["LICENSE", "THIRD_PARTY_NOTICES.md"];
+const ICONS = "icons";
+const ICON_COLORS = { light: "#424242", dark: "#C5C5C5" };
+const CURRENT_COLOR = "currentColor";
 const FIELDS = "fields";
 const FIELD_IMAGE = /\.png$/;
 const POLICY = [
@@ -53,7 +56,7 @@ function page(name, title) {
 <meta http-equiv="Content-Security-Policy" content="${POLICY}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${title}</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="${ICONS}/${name}-dark.svg" type="image/svg+xml">
 <base href="../">
 <link href="codicons/codicon.css" rel="stylesheet">
 <link href="shared/style.css" rel="stylesheet">
@@ -78,7 +81,12 @@ fs.mkdirSync(`${DIST}/${FIELDS}`, { recursive: true });
 for (const file of fs.readdirSync(FIELDS).filter((entry) => FIELD_IMAGE.test(entry))) {
   fs.copyFileSync(`${FIELDS}/${file}`, `${DIST}/${FIELDS}/${file}`);
 }
-for (const { name, title } of APPS) {
+fs.mkdirSync(`${DIST}/${ICONS}`, { recursive: true });
+for (const { name, title, icon } of APPS) {
+  const svg = fs.readFileSync(`${CODICONS}/src/icons/${icon}.svg`, "utf8");
+  for (const [theme, color] of Object.entries(ICON_COLORS)) {
+    fs.writeFileSync(`${DIST}/${ICONS}/${name}-${theme}.svg`, svg.replace(CURRENT_COLOR, color));
+  }
   fs.mkdirSync(`${DIST}/${name}`, { recursive: true });
   fs.writeFileSync(`${DIST}/${name}/index.html`, page(name, title));
 }

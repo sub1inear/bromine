@@ -108,6 +108,11 @@ pub enum Command {
     Shim(ShimCommand),
     #[command(subcommand, about = "Read and edit autonomous routes")]
     Path(PathCommand),
+    #[command(
+        subcommand,
+        about = "Read program output and telemetry for Bromine Scope"
+    )]
+    Scope(ScopeCommand),
     #[command(about = "Open Bromine Path or Scope in a browser")]
     Ui(UiArgs),
     #[command(about = "Check the toolchain, project, devices and depots")]
@@ -278,6 +283,35 @@ pub struct PathShowArgs {
 pub struct PathServeArgs {
     #[arg(long, help = "Read requests from stdin and write responses to stdout")]
     pub stdio: bool,
+    #[command(flatten)]
+    pub dialect: DialectArg,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ScopeCommand {
+    #[command(about = "Run a Scope session for a host, one JSON message per line")]
+    Serve(ScopeServeArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct ScopeServeArgs {
+    #[arg(long, help = "Read messages from stdin and write messages to stdout")]
+    pub stdio: bool,
+    #[arg(
+        long,
+        value_name = "PORT",
+        conflicts_with = "exec",
+        help = "Read the program's output from a brain: a serial port, v5, or default"
+    )]
+    pub port: Option<String>,
+    #[arg(
+        long,
+        value_name = "PROGRAM",
+        help = "Run a program, such as a simulator build, and read its output"
+    )]
+    pub exec: Option<PathBuf>,
+    #[command(flatten)]
+    pub project: ProjectArg,
     #[command(flatten)]
     pub dialect: DialectArg,
 }

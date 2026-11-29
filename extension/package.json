@@ -61,10 +61,20 @@
           "default": true,
           "markdownDescription": "Save open project files before building."
         },
-        "bromine.upload.openTerminal": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Open the brain terminal after an upload."
+        "bromine.upload.afterUpload": {
+          "type": "string",
+          "enum": [
+            "nothing",
+            "terminal",
+            "scope"
+          ],
+          "enumDescriptions": [
+            "Do nothing.",
+            "Open the Brain Terminal.",
+            "Open Bromine Scope on the brain."
+          ],
+          "default": "nothing",
+          "markdownDescription": "What to open after an upload."
         },
         "bromine.upload.clearTerminal": {
           "type": "boolean",
@@ -285,6 +295,24 @@
         "title": "Open Scope",
         "category": "Bromine Scope",
         "icon": "$(pulse)"
+      },
+      {
+        "command": "bromine.scope.brain",
+        "title": "Open Scope on the Brain",
+        "category": "Bromine Scope",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "bromine.scope.program",
+        "title": "Open Scope on a Program",
+        "category": "Bromine Scope"
+      },
+      {
+        "command": "bromine.sim.scope",
+        "title": "Run Sim in Scope",
+        "category": "Bromine Sim",
+        "enablement": "bromine.sim.hasProject",
+        "icon": "$(pulse)"
       }
     ],
     "walkthroughs": [
@@ -423,6 +451,10 @@
     },
     "menus": {
       "commandPalette": [
+        {
+          "command": "bromine.scope.program",
+          "when": "false"
+        },
         {
           "command": "bromine.build",
           "when": "bromine.hasProject"

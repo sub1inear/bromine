@@ -4,7 +4,8 @@ import { RangeSelection, TimeCursor } from "./cursor";
 import { ScopeData } from "./data";
 import { formatTime } from "./format";
 import { defaultLayout, type Layout, readLayout, readLayouts } from "./layout";
-import type { Source, SourceKind, StopReason, ToScope } from "./model";
+import type { Source, SourceKind, StopReason, ToScope, ToScopeHost } from "./model";
+import { RouteOverlays } from "./routes";
 import { ScopeShell } from "./shell";
 import { installStopControls } from "./stop";
 
@@ -13,10 +14,10 @@ const LAYOUTS_KEY = "layouts";
 const NO_LAYOUT = "";
 const SAVED_PLACEHOLDER = "Saved layouts";
 const LIVE_TEXT = "Cursor: live";
-const DISCONNECTED_TEXT = "Disconnected from bromine ui";
+const DISCONNECTED_TEXT = "Disconnected from the host";
 const NO_SOURCE_TEXT = "No source";
 const STOP_SHOWN_MS = 2000;
-const STOP_NOT_SENT_TEXT = "Stop not sent: not connected to bromine ui";
+const STOP_NOT_SENT_TEXT = "Stop not sent: not connected";
 const STOP_TEXT: Readonly<Record<StopReason, string>> = {
   button: "Stop sent",
   escape: "Stop sent (Escape)",
@@ -32,14 +33,15 @@ const SOURCE_LABELS: Readonly<Record<SourceKind, string>> = {
   log: "Log file",
 };
 
-const { body, host } = startApp({ app: "scope", title: "Bromine Scope", icon: "pulse" });
+const { body, host } = startApp({ app: "scope", title: "Bromine Scope" });
 const cursor = new TimeCursor();
 const selection = new RangeSelection();
 const data = new ScopeData();
+const routes = new RouteOverlays(host);
 const saved = readLayouts(host.loadState(LAYOUTS_KEY));
 
 const shell = new ScopeShell(
-  { host, cursor, selection, data },
+  { host, cursor, selection, data, routes },
   readLayout(host.loadState(LAYOUT_KEY)) ?? defaultLayout(),
   (layout) => {
     host.saveState(LAYOUT_KEY, layout);
@@ -126,13 +128,26 @@ function describeSource(source: Source | null, live: boolean): string {
 }
 
 host.onMessage((message) => {
-  const received = message as ToScope;
-  data.receive(received);
-  if (received.type === "session") {
-    cursor.set(null);
-    selection.set(null);
-    sourceText.textContent = describeSource(received.source, received.live);
+  const received = message as ToScope | ToScopeHost;
+  switch (received.type) {
+    case "routes":
+    case "overlay":
+      routes.receive(received);
+      return;
+    case "error":
+      problem.textContent = received.message;
+      return;
+    case "session":
+      cursor.set(null);
+      selection.set(null);
+      problem.textContent = "";
+      sourceText.textContent = describeSource(received.source, received.live);
+      routes.resend();
+      break;
+    default:
+      break;
   }
+  data.receive(received);
 });
 host.onStatus((status) => {
   problem.textContent = status === "closed" ? DISCONNECTED_TEXT : "";

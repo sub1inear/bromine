@@ -66,7 +66,7 @@ pub fn after_upload(out: &Output) -> Result<()> {
     terminal(args, out)
 }
 
-fn resolve_port(port: &str, out: &Output) -> Result<Option<(String, bool)>> {
+pub(super) fn resolve_port(port: &str, out: &Output) -> Result<Option<(String, bool)>> {
     let port = match port {
         DEFAULT_PORT => match Project::find(Path::new(".")) {
             Some(file) => Project::load(&file)?.target().to_owned(),
