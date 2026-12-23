@@ -7,6 +7,7 @@
 export const BROMINE_ORIGIN = "bromine-mainline";
 const BROMINE_BUILD = /\+bromine(?:\.|$)/;
 export const PROS_ORIGIN = "pros-mainline";
+export const LOCAL_ORIGIN = "local";
 export const KERNEL = "kernel";
 export const LIBLVGL = "liblvgl";
 export const HOT_LIMIT = 0x00800000;

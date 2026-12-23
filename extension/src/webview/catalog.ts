@@ -10,6 +10,7 @@ import {
   type CatalogVersion,
   isBromine,
   KERNEL,
+  LOCAL_ORIGIN,
   originLabel,
 } from "../os/protocol";
 import { button, h, icon, listen, run, save, saved, send } from "./dom";
@@ -43,12 +44,15 @@ const list = h("div", { class: "catalog" });
 
 function newest(entry: CatalogEntry): CatalogVersion | undefined {
   const installed = entry.installed;
-  if (installed?.origin) {
-    return (
-      entry.versions.find((version) => version.origin === installed.origin) ?? entry.versions[0]
-    );
+  if (!installed?.origin) {
+    return entry.versions[0];
   }
-  return entry.versions[0];
+  const related = entry.versions.find((version) =>
+    installed.origin === LOCAL_ORIGIN
+      ? isBromine(version) === isBromine(installed)
+      : version.origin === installed.origin,
+  );
+  return related ?? entry.versions[0];
 }
 
 function hasUpdate(entry: CatalogEntry): boolean {
