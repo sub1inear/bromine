@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7
+
+- The Templates view shows updates for templates installed from a local file.
+
 ## 0.1.6
 
 - Bromine Sim runs on Intel Macs.
