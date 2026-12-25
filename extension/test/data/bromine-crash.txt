@@ -1,0 +1,34 @@
+
+
+
+ [1;31m+-----------------+[0m
+ [1;31m| 35           OS |[0m
+ [1;31m|                 |[0m
+ [1;31m|    ____         |[0m      ____                      _               ___  ____  
+ [1;31m|   | __ ) _ __   |[0m     | __ ) _ __ ___  _ __ ___ (_)_ __   ___   / _ \/ ___| 
+ [1;31m|   |  _ \| '__|  |[0m     |  _ \| '__/ _ \| '_ ` _ \| | '_ \ / _ \ | | | \___ \ 
+ [1;31m|   | |_) | |     |[0m     | |_) | | | (_) | | | | | | | | | |  __/ | |_| |___) |
+ [1;31m|   |____/|_|     |[0m     |____/|_|  \___/|_| |_| |_|_|_| |_|\___|  \___/|____/ 
+ [1;31m|                 |[0m     [1;31mPowered by Bromine OS for VEX V5[0m
+ [1;31m|     Bromine     |[0m     Copyright (c) sub1inear
+ [1;31m+-----------------+[0m     Based on PROS by Purdue University ACM SIGBots
+Version:[1m4.2.3+bromine.2[0m     Platform:  [1mV1.1.4 (b19)[0m     Uptime:[1m    0.000 s[0m
+Compiled:   [1mDec 24 2026 16:16:22[0m     Directory:  [1mects/port-bromine-mono[0m
+
+
+
+Fatal error: data abort
+Task: User Initialization (PROS)
+Registers:
+   r0 0x00000001   r1 0x0382fef7   r2 0x00000001   r3 0x00000000
+   r4 0x0011a04f   r5 0x05050505   r6 0x06060606   r7 0x07070707
+   r8 0x08080808   r9 0x09090909  r10 0x10101010  r11 0x11111111
+  r12 0x00000020   sp 0x038300f0   lr 0x0380e159   pc 0x038073b2
+Stack trace:
+  0x038073b2
+  0x0380757e
+  0x0380b12c
+  0x038079c8
+  0x0381a034
+Heap used: 2128 bytes
+Stack remaining: 32664 bytes
