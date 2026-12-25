@@ -86,7 +86,7 @@ jobs:
 
       - name: Install packages
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y make gcc g++
+        run: sudo apt-get update && sudo apt-get install -y make gcc g++ libudev-dev pkg-config
 
       - name: Install Rust
         run: |
@@ -109,7 +109,7 @@ jobs:
           bromine="$PWD/target/debug/bromine"
           project="$RUNNER_TEMP/project"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/pros.zip" "$PROS_URL"
-          echo "$PROS_SHA256  $RUNNER_TEMP/pros.zip" | shasum -a 256 -c -
+          openssl dgst -sha256 "$RUNNER_TEMP/pros.zip" | grep -F "$PROS_SHA256"
           mkdir -p "$project"
           unzip -q "$RUNNER_TEMP/pros.zip" -d "$project"
           cd "$project"
