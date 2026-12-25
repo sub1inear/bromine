@@ -9,6 +9,7 @@ mod cli;
 mod commands;
 mod compile_commands;
 mod conductor;
+mod date;
 mod executables;
 mod http;
 mod locations;

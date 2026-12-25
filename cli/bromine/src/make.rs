@@ -20,6 +20,7 @@ use serde::Serialize;
 use crate::compile_commands::{
     self, Capture, Compilation, Destination, LINK_COMMAND, Language, Merge, WRAPPER_COMMAND,
 };
+use crate::date::Date;
 use crate::executables::{self, PATH_VARIABLE};
 use crate::locations::Locations;
 use crate::output::Output;
@@ -85,6 +86,11 @@ pub fn run(directory: &Path, args: &[&str], out: &Output) -> Result<()> {
 }
 
 pub fn build(directory: &Path, build: Build, out: &Output) -> Result<Outcome> {
+    let toolchain = Toolchain::resolve()?;
+    let date = match cfg!(windows) && !toolchain.system {
+        true => Some(Date::new()?),
+        false => None,
+    };
     let capture = Capture::new()?;
     let sandbox = build
         .sandbox
@@ -104,7 +110,10 @@ pub fn build(directory: &Path, build: Build, out: &Output) -> Result<Outcome> {
         ));
     }
     let prepare = |flags: &[&str]| -> Result<Command> {
-        let mut command = command()?;
+        let mut command = toolchain.command(&toolchain.make);
+        if let (Some(date), Some(path)) = (&date, &toolchain.search_path) {
+            date.configure(&mut command, path)?;
+        }
         command.current_dir(directory).args(flags);
         if refresh {
             command.arg(ALWAYS_MAKE_FLAG);
