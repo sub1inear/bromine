@@ -47,7 +47,7 @@ const BINARY_RADIX: u32 = 2;
 const OCTAL_RADIX: u32 = 8;
 const DECIMAL_RADIX: u32 = 10;
 const INTEGER_SUFFIXES: [char; 3] = ['u', 'l', 'z'];
-const FLOAT_SUFFIX: char = 'f';
+const FLOAT_SUFFIXES: [char; 2] = ['f', 'l'];
 const FLOAT_MARKERS: [char; 2] = ['.', 'e'];
 const DIGIT_SEPARATOR: char = '\'';
 const NEWLINE: char = '\n';
@@ -530,11 +530,11 @@ impl Reader<'_> {
             return integer(digits, BINARY_RADIX);
         }
         if text.contains(FLOAT_MARKERS) {
-            return text.trim_end_matches(FLOAT_SUFFIX).parse().ok();
+            return text.trim_end_matches(FLOAT_SUFFIXES).parse().ok();
         }
         if let Some(digits) = text
             .strip_prefix(OCTAL_PREFIX)
-            .filter(|rest| !rest.is_empty())
+            .filter(|rest| !rest.trim_end_matches(INTEGER_SUFFIXES).is_empty())
         {
             return integer(digits, OCTAL_RADIX);
         }
