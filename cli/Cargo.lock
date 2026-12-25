@@ -156,7 +156,9 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "serialport",
  "ureq",
+ "vex-v5-serial",
 ]
 
 [[package]]

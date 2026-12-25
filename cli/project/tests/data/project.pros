@@ -1,0 +1,40 @@
+{
+    "py/object": "pros.conductor.project.Project",
+    "py/state": {
+        "project_name": "caf\u00e9 \ud83e\udd16",
+        "target": "v5",
+        "templates": {
+            "kernel": {
+                "location": "C:\\Users\\team\\AppData\\Roaming\\PROS\\templates\\kernel@4.2.3",
+                "metadata": {
+                    "cold_addr": "58720256",
+                    "cold_output": "bin/cold.package.bin",
+                    "hot_addr": "125829120",
+                    "hot_output": "bin/hot.package.bin",
+                    "origin": "pros-mainline",
+                    "output": "bin/monolith.bin"
+                },
+                "name": "kernel",
+                "py/object": "pros.conductor.templates.local_template.LocalTemplate",
+                "supported_kernels": null,
+                "system_files": [
+                    "firmware\\libpros.a",
+                    "common.mk"
+                ],
+                "target": "v5",
+                "user_files": [
+                    "src\\main.cpp"
+                ],
+                "version": "4.2.3"
+            }
+        },
+        "unknown_key": {
+            "kept": [1, 2.5, true, null]
+        },
+        "upload_options": {
+            "description": "Match robot",
+            "slot": 3
+        },
+        "use_early_access": false
+    }
+}
