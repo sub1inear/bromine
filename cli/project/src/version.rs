@@ -89,7 +89,7 @@ pub fn newest(a: &Version, b: &Version) -> Ordering {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spec {
     text: String,
-    alternatives: Vec<Vec<Range>>,
+    alternatives: Vec<Vec<Requirement>>,
 }
 
 impl Spec {
@@ -103,16 +103,16 @@ impl Spec {
     pub fn exact(version: &Version) -> Self {
         Self {
             text: format!("=={version}"),
-            alternatives: vec![vec![
+            alternatives: vec![vec![Requirement::All(vec![
                 Range::new(Op::Eq, version.clone()).with_strict_build(),
-            ]],
+            ])]],
         }
     }
 
     pub fn matches(&self, version: &Version) -> bool {
         self.alternatives
             .iter()
-            .any(|clauses| clauses.iter().all(|range| range.matches(version)))
+            .any(|clauses| clauses.iter().all(|clause| clause.matches(version)))
     }
 
     pub fn as_str(&self) -> &str {
@@ -135,7 +135,6 @@ impl FromStr for Spec {
                     .split(AND)
                     .map(parse_clause)
                     .collect::<Result<Vec<_>>>()
-                    .map(|r| r.concat())
             })
             .collect::<Result<Vec<_>>>()
             .with_context(|| format!("invalid version range `{trimmed}`"))?;
@@ -149,6 +148,21 @@ impl FromStr for Spec {
 impl fmt::Display for Spec {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.text)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Requirement {
+    All(Vec<Range>),
+    Any(Vec<Range>),
+}
+
+impl Requirement {
+    fn matches(&self, version: &Version) -> bool {
+        match self {
+            Self::All(ranges) => ranges.iter().all(|range| range.matches(version)),
+            Self::Any(ranges) => ranges.iter().any(|range| range.matches(version)),
+        }
     }
 }
 
@@ -236,7 +250,7 @@ impl Clause<'_> {
     }
 }
 
-fn parse_clause(text: &str) -> Result<Vec<Range>> {
+fn parse_clause(text: &str) -> Result<Requirement> {
     let mut clause = split_clause(text.trim())?;
     if !matches!(clause.op, "" | "=" | "==" | "!=") {
         clause.build = None;
@@ -247,17 +261,27 @@ fn parse_clause(text: &str) -> Result<Vec<Range>> {
     let next_patch = Version::new(target.major, target.minor, target.patch + 1);
     let between =
         |low: Version, high: Version| vec![Range::new(Op::Gte, low), Range::new(Op::Lt, high)];
+    let outside =
+        |low: Version, high: Version| vec![Range::new(Op::Lt, low), Range::new(Op::Gte, high)];
 
     if clause.major.is_none() {
         return match clause.op {
-            "" | "=" | "==" | ">=" => Ok(vec![Range::new(Op::Gte, target)]),
+            "" | "=" | "==" | ">=" => Ok(Requirement::All(vec![Range::new(Op::Gte, target)])),
             _ => bail!("`{text}`: wildcards need `==` or `>=`"),
         };
     }
     if clause.is_partial() && (clause.prerelease.is_some() || clause.build.is_some()) {
         bail!("`{text}`: a partial version cannot carry a prerelease or build");
     }
-    Ok(match clause.op {
+    if clause.op == "!=" && clause.is_partial() {
+        let high = if clause.minor.is_none() {
+            next_major
+        } else {
+            next_minor
+        };
+        return Ok(Requirement::Any(outside(target, high)));
+    }
+    Ok(Requirement::All(match clause.op {
         "^" => {
             let high = if target.major > 0 || clause.minor.is_none() {
                 next_major
@@ -290,14 +314,15 @@ fn parse_clause(text: &str) -> Result<Vec<Range>> {
             _ if clause.build.is_some() => vec![Range::new(Op::Eq, target).with_strict_build()],
             _ => vec![Range::new(Op::Eq, target)],
         },
-        "!=" => match (clause.minor, clause.patch) {
-            (None, _) | (_, None) => bail!("`{text}`: `!=` needs a full version"),
-            _ if clause.prerelease == Some("") => {
-                vec![Range::new(Op::Neq, target).with_any_prerelease()]
-            }
-            _ if clause.build.is_some() => vec![Range::new(Op::Neq, target).with_strict_build()],
-            _ => vec![Range::new(Op::Neq, target)],
-        },
+        "!=" if clause.prerelease == Some("") => {
+            vec![Range::new(Op::Neq, target).with_any_prerelease()]
+        }
+        "!=" if clause.build.is_some() => vec![
+            Range::new(Op::Neq, target)
+                .with_any_prerelease()
+                .with_strict_build(),
+        ],
+        "!=" => vec![Range::new(Op::Neq, target)],
         ">" => match (clause.minor, clause.patch) {
             (None, _) => vec![Range::new(Op::Gte, next_major)],
             (_, None) => vec![Range::new(Op::Gte, next_minor)],
@@ -314,7 +339,7 @@ fn parse_clause(text: &str) -> Result<Vec<Range>> {
             _ => vec![Range::new(Op::Lte, target)],
         },
         op => bail!("`{text}`: unknown operator `{op}`"),
-    })
+    }))
 }
 
 fn split_clause(text: &str) -> Result<Clause<'_>> {
