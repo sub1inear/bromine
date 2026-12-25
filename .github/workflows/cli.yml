@@ -71,6 +71,55 @@ jobs:
           path: cli/THIRD_PARTY_NOTICES.txt
           if-no-files-found: error
 
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      PROS_URL: https://github.com/purduesigbots/pros/releases/download/4.2.3/kernel%404.2.3.zip
+      PROS_SHA256: 96e3615674598a2a7de2034b43cc0ecb12c6d0f5a005e2974993c271122470fa
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y make gcc g++
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy,rustfmt
+          rustup default "$RUST_VERSION"
+
+      - name: Lint
+        run: |
+          cargo fmt --all --check
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked --workspace --no-fail-fast
+
+      - name: Build a PROS project
+        env:
+          BROMINE_HOME: ${{ runner.temp }}/bromine
+        run: |
+          cargo build --locked
+          bromine="$PWD/target/debug/bromine"
+          project="$RUNNER_TEMP/project"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/pros.zip" "$PROS_URL"
+          echo "$PROS_SHA256  $RUNNER_TEMP/pros.zip" | shasum -a 256 -c -
+          mkdir -p "$project"
+          unzip -q "$RUNNER_TEMP/pros.zip" -d "$project"
+          cd "$project"
+          echo '{"py/object": "pros.conductor.project.Project", "py/state": {"project_name": "test", "target": "v5", "templates": {}, "upload_options": {}}}' > project.pros
+          "$bromine" toolchain install
+          "$bromine" make
+          test -s bin/hot.package.bin
+          test -s bin/cold.package.bin
+          test -s compile_commands.json
+
   build:
     needs: [version, notices]
     strategy:
@@ -147,7 +196,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: build
+    needs: [build, test]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

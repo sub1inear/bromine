@@ -38,7 +38,51 @@ defaults:
     working-directory: extension
 
 jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            extension/package-lock.json
+            ui/package-lock.json
+
+      - name: Build UI
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
+
+      - run: npm ci
+
+      - name: Lint
+        run: |
+          npm run lint
+          npx prettier --check src test
+
+      - name: Install a virtual display
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+
+      - name: Test
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a npm test
+          else
+            npm test
+          fi
+
   package:
+    needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
