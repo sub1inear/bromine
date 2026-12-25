@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.8
+
+- Crash reports and terminal links find the addresses in stack traces from
+  PROS kernels.
+- Projects on the stock PROS kernel build on Windows.
+- Non-English characters show correctly in the terminal and Scope.
+- Adding a step in Path keeps the comment at the end of a line where it was,
+  and numbers like `2.5L` are accepted.
+- Updated axios to fix a security problem.
+- Uses bromine 0.4.3.
+
 ## 0.1.7
 
 - The Templates view shows updates for templates installed from a local file.
