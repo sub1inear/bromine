@@ -23,6 +23,7 @@ pub const EXTERNAL_TEMPLATE_CLASS: &str =
 pub const LOCAL_TEMPLATE_CLASS: &str = "pros.conductor.templates.local_template.LocalTemplate";
 
 const KERNEL_ALIASES: [&str; 2] = ["pros", "kernal"];
+const PATH_CHARACTERS: [char; 3] = ['/', '\\', ':'];
 const LATEST: &str = "latest";
 const ANY_VERSION: &str = ">=0";
 const ORIGIN: &str = "origin";
@@ -80,6 +81,13 @@ impl Template {
 
     pub fn identifier(&self) -> String {
         format!("{}@{}", self.name, self.version)
+    }
+
+    pub fn directory_name(&self) -> Result<String> {
+        if self.name.is_empty() || self.name.contains(PATH_CHARACTERS) {
+            bail!("`{}` is not a valid template name", self.name);
+        }
+        Ok(self.identifier())
     }
 
     pub fn parsed_version(&self) -> Version {

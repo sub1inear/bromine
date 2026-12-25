@@ -263,7 +263,7 @@ impl<'a> Conductor<'a> {
         let archive = self
             .locations
             .downloads()
-            .join(format!("{}.zip", listed.identifier()));
+            .join(format!("{}.zip", listed.directory_name()?));
         self.out.info(&format!("Downloading {listed}"));
         self.remote.http().download(url, &archive)?;
         let fetched = self.install_archive(
@@ -285,7 +285,10 @@ impl<'a> Conductor<'a> {
             path.parent().unwrap_or(Path::new("."))
         };
         let descriptor = Template::read_descriptor(&directory.join(DESCRIPTOR))?;
-        let destination = self.locations.templates().join(descriptor.identifier());
+        let destination = self
+            .locations
+            .templates()
+            .join(descriptor.directory_name()?);
         if !same_path(directory, &destination) {
             let destination = self.cache_directory(&descriptor)?;
             copy_directory(directory, &destination)?;
@@ -312,7 +315,7 @@ impl<'a> Conductor<'a> {
     }
 
     fn cache_directory(&self, template: &Template) -> Result<PathBuf> {
-        let destination = self.locations.templates().join(template.identifier());
+        let destination = self.locations.templates().join(template.directory_name()?);
         if destination.exists() {
             fs::remove_dir_all(&destination)
                 .with_context(|| format!("removing {}", destination.display()))?;
