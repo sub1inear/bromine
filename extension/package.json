@@ -746,7 +746,12 @@
     "typescript-eslint": "^8.74.0"
   },
   "dependencies": {
-    "axios": "^1.21.1",
+    "axios": "^1.23.0",
     "fflate": "^0.8.3"
+  },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "^11.0.23"
+    }
   }
 }
