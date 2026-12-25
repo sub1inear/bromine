@@ -59,6 +59,32 @@ impl FrameDecoder {
     }
 }
 
+#[derive(Debug, Default)]
+pub struct TextDecoder {
+    pending: Vec<u8>,
+}
+
+impl TextDecoder {
+    pub fn push(&mut self, bytes: &[u8]) -> String {
+        self.pending.extend_from_slice(bytes);
+        let unfinished = self
+            .pending
+            .utf8_chunks()
+            .last()
+            .map(|chunk| chunk.invalid())
+            .filter(|end| str::from_utf8(end).is_err_and(|error| error.error_len().is_none()))
+            .map_or(0, <[u8]>::len);
+        let complete = self.pending.len() - unfinished;
+        let text = String::from_utf8_lossy(&self.pending[..complete]).into_owned();
+        self.pending.drain(..complete);
+        text
+    }
+
+    pub fn finish(&mut self) -> String {
+        String::from_utf8_lossy(&std::mem::take(&mut self.pending)).into_owned()
+    }
+}
+
 pub fn cobs_decode(encoded: &[u8]) -> Option<Vec<u8>> {
     let mut decoded = Vec::with_capacity(encoded.len());
     let mut index = 0;

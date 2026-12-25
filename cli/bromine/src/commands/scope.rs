@@ -4,6 +4,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
+use std::collections::BTreeMap;
 use std::io::{self, BufRead, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -14,7 +15,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use bromine_project::Project;
 use bromine_scope::{ScopeHost, SourceKind, Stream};
-use bromine_serial::stream::{FrameDecoder, Record, UserPort};
+use bromine_serial::stream::{FrameDecoder, Record, TextDecoder, UserPort};
 
 use super::path::route_dialect;
 use super::terminal::resolve_port;
@@ -140,6 +141,7 @@ fn open_brain(port: &str, events: Sender<Event>, out: &Output) -> Result<(Source
     };
     thread::spawn(move || {
         let mut decoder = FrameDecoder::default();
+        let mut texts: BTreeMap<Vec<u8>, TextDecoder> = BTreeMap::new();
         loop {
             let bytes = match user.read() {
                 Ok(bytes) => bytes,
@@ -166,7 +168,7 @@ fn open_brain(port: &str, events: Sender<Event>, out: &Output) -> Result<(Source
                     KERNEL_STREAM => Stream::Kernel,
                     _ => continue,
                 };
-                let text = String::from_utf8_lossy(&frame.payload).into_owned();
+                let text = texts.entry(frame.stream).or_default().push(&frame.payload);
                 if events
                     .send(Event::Output(stream, text, Instant::now()))
                     .is_err()
@@ -213,11 +215,12 @@ fn forward(
 ) {
     thread::spawn(move || {
         let mut buffer = [0; READ_BUFFER];
+        let mut decoder = TextDecoder::default();
         loop {
             match reader.read(&mut buffer) {
                 Ok(0) | Err(_) => break,
                 Ok(read) => {
-                    let text = String::from_utf8_lossy(&buffer[..read]).into_owned();
+                    let text = decoder.push(&buffer[..read]);
                     if events
                         .send(Event::Output(stream, text, Instant::now()))
                         .is_err()
@@ -227,6 +230,9 @@ fn forward(
                 }
             }
         }
+        events
+            .send(Event::Output(stream, decoder.finish(), Instant::now()))
+            .ok();
         if let Some(program) = program {
             events
                 .send(Event::Ended(format!("{} exited", program.display())))

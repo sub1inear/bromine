@@ -4,6 +4,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, Write};
@@ -17,7 +18,7 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail};
 use bromine_project::Project;
 use bromine_serial::ports::PortKind;
-use bromine_serial::stream::{Frame, FrameDecoder, Record, UserPort};
+use bromine_serial::stream::{Frame, FrameDecoder, Record, TextDecoder, UserPort};
 
 use crate::cli::TerminalArgs;
 use crate::output::Output;
@@ -171,6 +172,7 @@ struct Sink<'a> {
     out: &'a Output,
     hex: bool,
     log: Option<File>,
+    decoders: BTreeMap<Vec<u8>, TextDecoder>,
 }
 
 impl<'a> Sink<'a> {
@@ -195,14 +197,25 @@ impl<'a> Sink<'a> {
             out,
             hex: args.hex,
             log,
+            decoders: BTreeMap::new(),
         })
+    }
+
+    fn decode(&mut self, stream: &[u8], bytes: &[u8]) -> String {
+        self.decoders
+            .entry(stream.to_vec())
+            .or_default()
+            .push(bytes)
     }
 
     fn raw(&mut self, bytes: &[u8]) -> Result<()> {
         let text = match self.hex {
             true => hex(bytes, " ") + " ",
-            false => String::from_utf8_lossy(bytes).into_owned(),
+            false => self.decode(RAW_STREAM.as_bytes(), bytes),
         };
+        if text.is_empty() {
+            return Ok(());
+        }
         if self.out.json() {
             self.out.stream(RAW_STREAM, &text);
             return self.log(&text);
@@ -211,7 +224,10 @@ impl<'a> Sink<'a> {
     }
 
     fn frame(&mut self, frame: &Frame) -> Result<()> {
-        let payload = text(&frame.payload);
+        let payload = self.decode(&frame.stream, until_nul(&frame.payload));
+        if payload.is_empty() {
+            return Ok(());
+        }
         if self.out.json() {
             self.out.stream(&text(&frame.stream), &payload);
             return self.log(&payload);
@@ -241,9 +257,13 @@ impl<'a> Sink<'a> {
     }
 }
 
-fn text(bytes: &[u8]) -> String {
+fn until_nul(bytes: &[u8]) -> &[u8] {
     let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
-    String::from_utf8_lossy(&bytes[..end]).into_owned()
+    &bytes[..end]
+}
+
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(until_nul(bytes)).into_owned()
 }
 
 fn hex(bytes: &[u8], separator: &str) -> String {
