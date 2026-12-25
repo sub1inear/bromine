@@ -18,6 +18,8 @@ const CRLF: &str = "\r\n";
 const LF: &str = "\n";
 const EMPTY_SETTINGS: &str = "{}";
 const SYNCHRONOUS: &str = "false";
+const LINE_COMMENT: &str = "//";
+const LINE_CONTINUATION: char = '\\';
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -101,6 +103,16 @@ pub(crate) fn text_edit(source: &str, start: usize, end: usize, new_text: String
     }
 }
 
+pub(crate) fn insertion_point(source: &str, end: usize) -> usize {
+    let line = source[end..].split(NEWLINE).next().unwrap_or_default();
+    let line = line.trim_end();
+    if line.trim_start().starts_with(LINE_COMMENT) && !line.ends_with(LINE_CONTINUATION) {
+        end + line.len()
+    } else {
+        end
+    }
+}
+
 fn replace(source: &str, range: TextRange, new_text: String) -> TextEdit {
     text_edit(source, range.start, range.end, new_text)
 }
@@ -175,7 +187,7 @@ pub fn edit(source: &str, dialect: &Dialect, route: &Route, edit: &Edit) -> Resu
                 .iter()
                 .map(|line| format!("{line_break}{indent}{line}"))
                 .collect();
-            let end = anchor.wait.unwrap_or(anchor.statement).end;
+            let end = insertion_point(source, anchor.wait.unwrap_or(anchor.statement).end);
             Ok(vec![text_edit(source, end, end, text)])
         }
     }

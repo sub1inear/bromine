@@ -241,6 +241,7 @@ pub fn import(
             text.push_str(&line);
         }
     }
+    let end = edit::insertion_point(source, end);
     edits.push(edit::text_edit(source, end, end, text));
     Ok(edits)
 }
