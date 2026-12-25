@@ -5,6 +5,7 @@
  */
 
 import * as vscode from "vscode";
+import { findAddresses, formatAddress } from "./addresses";
 import type { Projects } from "./project";
 import type { CrashView } from "./protocol";
 
@@ -12,10 +13,6 @@ const STORAGE_KEY = "bromine.crashes";
 const LIMIT = 20;
 const IDLE = 1000;
 const LINE_LIMIT = 200;
-const HEX = 16;
-const IMAGE_START = 0x03800000;
-const IMAGE_END = 0x08000000;
-const ADDRESS = /\b0x[0-9a-fA-F]{8}\b/g;
 const LINE_BREAK = /\r?\n/;
 const FATAL = /^Fatal error: (.+)$/;
 const EXCEPTION = /^((?:DATA|PREFETCH) ABORT|UNDEFINED INSTRUCTION) EXCEPTION/;
@@ -103,10 +100,9 @@ export class CrashLog implements vscode.Disposable {
     if (task?.[1] && !pending.task) {
       pending.task = task[1].trim();
     }
-    for (const [match] of line.matchAll(ADDRESS)) {
-      const address = Number.parseInt(match, HEX);
-      const text = match.toLowerCase();
-      if (address >= IMAGE_START && address < IMAGE_END && !pending.addresses.includes(text)) {
+    for (const { address } of findAddresses(line)) {
+      const text = formatAddress(address);
+      if (!pending.addresses.includes(text)) {
         pending.addresses.push(text);
       }
     }

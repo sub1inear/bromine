@@ -9,15 +9,12 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import type { Activity } from "../shared/activity";
+import { findAddresses, formatAddress, inImage, parseAddress } from "./addresses";
 import type { Bootstrap } from "./bootstrap";
 import type { Cli } from "../shared/cli";
 import type { Project, Projects } from "./project";
 
-const ADDRESS = /\b0x[0-9a-fA-F]{8}\b/g;
-const HEX = 16;
-const COLD_START = 0x03800000;
 const HOT_START = 0x07800000;
-const IMAGE_END = 0x08000000;
 const BIN_DIRECTORY = "bin";
 const MONOLITH_BIN = "monolith.bin";
 const MONOLITH_ELF = "monolith.elf";
@@ -39,10 +36,6 @@ interface Frame {
 
 interface AddressLink extends vscode.TerminalLink {
   readonly address: number;
-}
-
-function inImage(address: number): boolean {
-  return address >= COLD_START && address < IMAGE_END;
 }
 
 async function modified(file: string): Promise<number | undefined> {
@@ -97,7 +90,7 @@ export class Symbolizer implements vscode.Disposable {
       vscode.commands.registerCommand("bromine.symbolize", () => this.prompt()),
       vscode.commands.registerCommand("bromine.revealAddress", (arg: unknown) => {
         const text = typeof arg === "string" ? arg : "";
-        const address = Number.parseInt(text, HEX);
+        const address = parseAddress(text);
         return inImage(address) ? this.reveal(address) : Promise.resolve();
       }),
     );
@@ -113,16 +106,9 @@ export class Symbolizer implements vscode.Disposable {
     if (!this.projects.active) {
       return [];
     }
-    return [...line.matchAll(ADDRESS)].flatMap((match) => {
-      const address = Number.parseInt(match[0], HEX);
-      return inImage(address)
-        ? [
-            Object.assign(new vscode.TerminalLink(match.index, match[0].length, "Show source"), {
-              address,
-            }),
-          ]
-        : [];
-    });
+    return findAddresses(line).map(({ index, length, address }) =>
+      Object.assign(new vscode.TerminalLink(index, length, "Show source"), { address }),
+    );
   }
 
   private async prompt(): Promise<void> {
@@ -131,19 +117,19 @@ export class Symbolizer implements vscode.Disposable {
       prompt: "Address from a fault report or stack trace",
       placeHolder: "0x07800abc",
       validateInput: (value) => {
-        const address = Number.parseInt(value.trim(), HEX);
+        const address = parseAddress(value.trim());
         return Number.isNaN(address) || !inImage(address)
           ? "Not an address in a V5 program (0x03800000-0x07ffffff)"
           : undefined;
       },
     });
     if (text) {
-      await this.reveal(Number.parseInt(text.trim(), HEX));
+      await this.reveal(parseAddress(text.trim()));
     }
   }
 
   private async reveal(address: number): Promise<void> {
-    const hex = `0x${address.toString(HEX).padStart(8, "0")}`;
+    const hex = formatAddress(address);
     const project = this.projects.require();
     if (!project) {
       return;
