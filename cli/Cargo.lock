@@ -141,7 +141,7 @@ dependencies = [
 
 [[package]]
 name = "bromine"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "anyhow",
  "bromine-path",
@@ -163,7 +163,7 @@ dependencies = [
 
 [[package]]
 name = "bromine-path"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "anyhow",
  "bromine-project",
@@ -175,7 +175,7 @@ dependencies = [
 
 [[package]]
 name = "bromine-project"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "anyhow",
  "glob",
@@ -187,7 +187,7 @@ dependencies = [
 
 [[package]]
 name = "bromine-scope"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "anyhow",
  "bromine-path",
@@ -197,7 +197,7 @@ dependencies = [
 
 [[package]]
 name = "bromine-serial"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -212,7 +212,7 @@ dependencies = [
 
 [[package]]
 name = "bromine-toolchain"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "anyhow",
  "lzma-rust2",
@@ -223,7 +223,7 @@ dependencies = [
 
 [[package]]
 name = "bromine-web"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "anyhow",
  "bromine-path",
