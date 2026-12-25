@@ -111,7 +111,11 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/pros.zip" "$PROS_URL"
           openssl dgst -sha256 "$RUNNER_TEMP/pros.zip" | grep -F "$PROS_SHA256"
           mkdir -p "$project"
-          unzip -q "$RUNNER_TEMP/pros.zip" -d "$project"
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z x -bd -o"$project" "$RUNNER_TEMP/pros.zip"
+          else
+            unzip -q "$RUNNER_TEMP/pros.zip" -d "$project"
+          fi
           cd "$project"
           echo '{"py/object": "pros.conductor.project.Project", "py/state": {"project_name": "test", "target": "v5", "templates": {}, "upload_options": {}}}' > project.pros
           "$bromine" toolchain install
