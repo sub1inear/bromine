@@ -19,7 +19,7 @@ use clap::ValueEnum;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::cli::{After, Icon, LsusbArgs, Target, UploadArgs};
+use crate::cli::{After, Icon, LsusbArgs, SLOTS, Target, UploadArgs};
 use crate::output::Output;
 
 use super::serial::{SerialReporter, resolve_v5_port};
@@ -287,11 +287,18 @@ fn option_slot(value: Option<&Value>) -> Result<Option<u8>> {
     let Some(text) = option_str(value) else {
         return Ok(None);
     };
-    let slot: u8 = text
-        .trim()
+    text.trim()
         .parse()
-        .map_err(|_| anyhow!("invalid upload option slot: {text}"))?;
-    Ok(Some(slot))
+        .ok()
+        .filter(|slot| SLOTS.contains(slot))
+        .map(Some)
+        .ok_or_else(|| {
+            anyhow!(
+                "invalid upload option slot: {text} (use {} to {})",
+                SLOTS.start(),
+                SLOTS.end()
+            )
+        })
 }
 
 fn kernel_address(kernel: Option<&bromine_project::Template>, key: &str, default: u32) -> u32 {

@@ -4,14 +4,16 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
+use std::ops::RangeInclusive;
 use std::path::PathBuf;
 
 use bromine_path::DIALECTS;
-use clap::builder::PossibleValuesParser;
+use clap::builder::{PossibleValuesParser, RangedI64ValueParser};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 pub const PROJECT_DEFAULT: &str = ".";
 pub const DEFAULT_TEMPLATE_LIMIT: usize = 15;
+pub const SLOTS: RangeInclusive<u8> = 1..=8;
 pub const PROS_CLI_VERSION: &str = "3.5.6";
 
 #[derive(Debug, Parser)]
@@ -227,6 +229,11 @@ pub struct PathExportArgs {
     pub project: ProjectArg,
     #[command(flatten)]
     pub dialect: DialectArg,
+}
+
+fn slot_parser() -> RangedI64ValueParser<u8> {
+    let (first, last) = SLOTS.into_inner();
+    clap::value_parser!(u8).range(i64::from(first)..=i64::from(last))
 }
 
 fn dialect_names() -> PossibleValuesParser {
@@ -744,7 +751,7 @@ pub struct UploadArgs {
     pub quirk: i64,
     #[arg(
         long,
-        value_parser = clap::value_parser!(u8).range(1..=8),
+        value_parser = slot_parser(),
         help = "Program slot [default: 1]"
     )]
     pub slot: Option<u8>,
@@ -932,7 +939,7 @@ pub struct RmProgramArgs {
 
 #[derive(Debug, Args)]
 pub struct RunArgs {
-    #[arg(default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=8))]
+    #[arg(default_value_t = 1, value_parser = slot_parser())]
     pub slot: u8,
     pub port: Option<String>,
 }
