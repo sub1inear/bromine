@@ -52,6 +52,7 @@ const WINDOWS_FLAGS: [&str; 3] = [
 ];
 const SEARCH_START: &str = "#include <...> search starts here:";
 const SEARCH_END: &str = "End of search list.";
+const FRAMEWORK_LABEL: &str = " (framework directory)";
 const NOT_COMPILING: [&str; 6] = ["-E", "-S", "-cc1", "-M", "-MM", "-###"];
 const IGNORED_FLAGS: [(&str, usize); 19] = [
     ("-c", 0),
@@ -409,6 +410,7 @@ pub fn search_list(output: &str) -> Vec<String> {
         .skip_while(|line| *line != SEARCH_START)
         .skip(1)
         .take_while(|line| *line != SEARCH_END)
+        .filter(|line| !line.ends_with(FRAMEWORK_LABEL))
         .map(|line| format!("{ISYSTEM_FLAG}{line}"))
         .collect()
 }

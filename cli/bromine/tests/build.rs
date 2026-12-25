@@ -49,15 +49,19 @@ fn project() -> Sandbox {
         "#include \"a.h\"\nint a(void) { return NAME; }\n",
     );
     sandbox.write("src/b.cpp", "int main() { return 0; }\n");
-    for file in ["Makefile", "project.pros"] {
+    let inputs = ["Makefile", "project.pros", "src/a.c", "src/b.cpp"];
+    age(&sandbox, &inputs, Duration::from_secs(60));
+    sandbox
+}
+
+fn age(sandbox: &Sandbox, files: &[&str], by: Duration) {
+    for file in files {
         let file = File::options()
             .write(true)
             .open(sandbox.path(file))
             .unwrap();
-        file.set_modified(SystemTime::now() - Duration::from_secs(60))
-            .unwrap();
+        file.set_modified(SystemTime::now() - by).unwrap();
     }
-    sandbox
 }
 
 fn run(sandbox: &Sandbox, args: &[&str]) -> Run {
@@ -123,6 +127,8 @@ fn a_build_describes_every_file() {
 fn later_builds_update_the_database() {
     let sandbox = project();
     assert!(run(&sandbox, &["make"]).success);
+    let outputs = ["bin/a.o", "bin/b.o", "bin/robot"];
+    age(&sandbox, &outputs, Duration::from_secs(30));
     sandbox.write("src/a.c", "int a(void) { return 2; }\n");
     let again = run(&sandbox, &["make"]);
     assert_eq!(again.result("make")["entries"], 1);
@@ -133,6 +139,20 @@ fn later_builds_update_the_database() {
     sandbox.write("Makefile", MAKEFILE.replace("NAME=1", "NAME=5"));
     assert_eq!(run(&sandbox, &["make"]).result("make")["entries"], 2);
     assert!(sandbox.read(DATABASE).unwrap().contains("NAME=5"));
+}
+
+#[test]
+fn framework_folders_do_not_make_the_database_out_of_date() {
+    let sandbox = project();
+    let verbose = "--verbose -o /dev/null -";
+    let labelled = format!(
+        "{verbose} 2>&1 | awk '/^End of search/ {{ print \" /none (framework directory)\" }} {{ print }}'"
+    );
+    sandbox.write("Makefile", MAKEFILE.replace(verbose, &labelled));
+    age(&sandbox, &["Makefile"], Duration::from_secs(60));
+    assert_eq!(run(&sandbox, &["make"]).result("make")["entries"], 2);
+    assert!(!sandbox.read(DATABASE).unwrap().contains("framework"));
+    assert_eq!(run(&sandbox, &["make"]).result("make")["entries"], 0);
 }
 
 #[test]
