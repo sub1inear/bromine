@@ -50,6 +50,16 @@ const std::filesystem::path &getProjectPath()
 
 }
 
+namespace bromine
+{
+
+const std::filesystem::path &getProjectPath()
+{
+    return sim::getProjectPath();
+}
+
+}
+
 extern "C" char const* const _PROS_COMPILE_TIMESTAMP = ${JSON.stringify(timestamp)};
 extern "C" char const* const _PROS_COMPILE_DIRECTORY = ${JSON.stringify(directory)};
 extern "C" const int _PROS_COMPILE_TIMESTAMP_INT = ${String(Math.floor(now.getTime() / 1000))};
