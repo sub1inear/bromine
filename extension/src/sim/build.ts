@@ -39,7 +39,7 @@ function generateStubs(project: string): string {
 
 #include <filesystem>
 
-namespace bromine
+namespace bromine::sim
 {
 
 const std::filesystem::path &getProjectPath()
