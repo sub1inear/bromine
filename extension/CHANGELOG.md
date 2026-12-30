@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.9
+
+- Bromine Sim works with the next sim core, which no longer clashes with
+  projects that have their own `bromine::Device`, `Imu` or `Distance` class.
+
 ## 0.1.8
 
 - Crash reports and terminal links find the addresses in stack traces from
