@@ -421,9 +421,7 @@ export function activate(context: vscode.ExtensionContext, services: SimServices
       return undefined;
     }
     try {
-      if (!(await ensureRobotConfig(project))) {
-        return undefined;
-      }
+      await ensureRobotConfig(project);
     } catch (error) {
       vscode.window.showErrorMessage(`Failed to create robot.json: ${(error as Error).message}`);
       return undefined;

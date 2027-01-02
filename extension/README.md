@@ -51,7 +51,7 @@ simulator runs the one selected in the status bar.
 
 The simulator reads the robot's size, mass, starting pose and devices from
 `robot.json` in the project folder. If the file is missing, the extension
-offers to create a default one. The
+creates a default one and opens it. The
 [Bromine Sim repository](https://github.com/sub1inear/bromine-sim) has a
 Fusion script that exports `robot.json` from a CAD model.
 
