@@ -365,7 +365,15 @@ function report(text: string): void {
   fs.appendFileSync(path.join(temporary, "results.txt"), `${text}\n`);
 }
 
+async function started(): Promise<void> {
+  await vscode.extensions.getExtension(EXTENSION)?.activate();
+  await until("the startup template lookup", () =>
+    called().find((call) => call[1] === "query-templates"),
+  );
+}
+
 export async function runTests(): Promise<void> {
+  await started();
   let failed = 0;
   for (const [name, test] of Object.entries(tests)) {
     forget();
