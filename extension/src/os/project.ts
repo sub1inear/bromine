@@ -13,7 +13,7 @@ export const PROJECT_FILE = "project.pros";
 const PICKLE_STATE = "py/state";
 const DEFAULT_TARGET = "v5";
 const DEFAULT_SLOT = 1;
-const EXCLUDE = "**/{node_modules,bin,.d}/**";
+const EXCLUDE = "**/{node_modules,bin,.d,.bromine-sim}/**";
 const SEARCH_LIMIT = 64;
 const ACTIVE_KEY = "bromine.activeProject";
 const HAS_PROJECT = "bromine.hasProject";
@@ -166,7 +166,7 @@ export class Projects implements vscode.Disposable {
       })),
       {
         title: "Select Project",
-        placeHolder: "Bromine OS commands use this project",
+        placeHolder: "Bromine commands use this project",
         matchOnDescription: true,
       },
     );

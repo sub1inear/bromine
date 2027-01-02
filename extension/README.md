@@ -46,7 +46,8 @@ Run Sim builds the project for the simulator and starts it. Debug Sim
 starts it under CodeLLDB or the Microsoft C/C++ extension. Both are in the
 Project view and in the editor title bar, where Run Sim is the monitor with a
 play arrow and Debug Sim the bug with a play arrow. The first run downloads
-the simulator, Zig and Ninja.
+the simulator, Zig and Ninja. With several projects in the workspace, the
+simulator runs the one selected in the status bar.
 
 The simulator reads the robot's size, mass, starting pose and devices from
 `robot.json` in the project folder. If the file is missing, the extension

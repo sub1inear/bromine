@@ -10,6 +10,11 @@ import { once } from "events";
 import { writeBuildFiles } from "./build";
 import { getTemplateSourceUrl, readTemplates } from "./templates";
 import { ensureRobotConfig } from "./robot";
+import type { Projects } from "../os/project";
+
+export interface SimServices {
+  readonly projects: Projects;
+}
 
 type ProgressReporter = (percent: number, message: string) => void;
 
@@ -352,29 +357,6 @@ async function getBromineSimCoreUrl(installDir: string): Promise<string> {
   }
 }
 
-async function findProjects(): Promise<string[]> {
-  const files = await vscode.workspace.findFiles(
-    "**/project.pros",
-    "**/{node_modules,.bromine-sim}/**",
-  );
-  return files.map((file) => path.dirname(file.fsPath)).sort();
-}
-
-async function pickProject(): Promise<string | undefined> {
-  const projects = await findProjects();
-  if (projects.length <= 1) {
-    if (!projects.length) {
-      vscode.window.showErrorMessage("No PROS project (project.pros) found in this workspace.");
-    }
-    return projects[0];
-  }
-  const picked = await vscode.window.showQuickPick(
-    projects.map((project) => ({ label: vscode.workspace.asRelativePath(project), project })),
-    { placeHolder: "Select a PROS project to simulate" },
-  );
-  return picked?.project;
-}
-
 const codeLldbId = "vadimcn.vscode-lldb";
 const cppToolsId = "ms-vscode.cpptools";
 
@@ -428,22 +410,13 @@ function getDebugConfiguration(
   };
 }
 
-export function activate(context: vscode.ExtensionContext) {
-  const updateProjects = async () => {
-    const hasProject = (await findProjects()).length > 0;
-    await vscode.commands.executeCommand("setContext", "bromine.sim.hasProject", hasProject);
-  };
-
-  const watcher = vscode.workspace.createFileSystemWatcher("**/project.pros", false, true, false);
-  watcher.onDidCreate(updateProjects);
-  watcher.onDidDelete(updateProjects);
-
+export function activate(context: vscode.ExtensionContext, services: SimServices): void {
   const buildSim = async (): Promise<{ project: string; exe: string } | undefined> => {
     if (!context.storageUri) {
       vscode.window.showErrorMessage("Open a folder to run the simulator.");
       return undefined;
     }
-    const project = await pickProject();
+    const project = services.projects.require()?.root.fsPath;
     if (!project) {
       return undefined;
     }
@@ -529,16 +502,13 @@ export function activate(context: vscode.ExtensionContext) {
   });
 
   context.subscriptions.push(
-    watcher,
     run,
     runInScope,
     debug,
-    vscode.workspace.onDidChangeWorkspaceFolders(updateProjects),
     vscode.window.onDidCloseTerminal((terminal) => {
       if (terminal === simTerminal) {
         simTerminal = undefined;
       }
     }),
   );
-  void updateProjects();
 }

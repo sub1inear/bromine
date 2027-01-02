@@ -274,14 +274,14 @@
         "command": "bromine.sim.run",
         "title": "Run Sim",
         "category": "Bromine Sim",
-        "enablement": "bromine.sim.hasProject",
+        "enablement": "bromine.hasProject",
         "icon": "$(vm-running)"
       },
       {
         "command": "bromine.sim.debug",
         "title": "Debug Sim",
         "category": "Bromine Sim",
-        "enablement": "bromine.sim.hasProject",
+        "enablement": "bromine.hasProject",
         "icon": "$(debug-alt)"
       },
       {
@@ -311,7 +311,7 @@
         "command": "bromine.sim.scope",
         "title": "Run Sim in Scope",
         "category": "Bromine Sim",
-        "enablement": "bromine.sim.hasProject",
+        "enablement": "bromine.hasProject",
         "icon": "$(pulse)"
       }
     ],
@@ -533,11 +533,11 @@
         },
         {
           "command": "bromine.sim.run",
-          "when": "bromine.sim.hasProject"
+          "when": "bromine.hasProject"
         },
         {
           "command": "bromine.sim.debug",
-          "when": "bromine.sim.hasProject"
+          "when": "bromine.hasProject"
         }
       ],
       "editor/title": [
@@ -558,12 +558,12 @@
         },
         {
           "command": "bromine.sim.run",
-          "when": "bromine.sim.hasProject",
+          "when": "bromine.hasProject",
           "group": "navigation@4"
         },
         {
           "command": "bromine.sim.debug",
-          "when": "bromine.sim.hasProject",
+          "when": "bromine.hasProject",
           "group": "navigation@5"
         }
       ],
