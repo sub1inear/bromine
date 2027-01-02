@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.10
+
+- Run Sim, Debug Sim and Sim in Scope use the project selected in the status
+  bar and no longer ask which one to simulate.
+
 ## 0.1.9
 
 - Bromine Sim works with the next sim core, which no longer clashes with
